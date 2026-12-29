@@ -38,6 +38,7 @@ env/
 *.bak
 *.swp
 *~
+catboost_info/
 
 # IDE / OS
 .vscode/
