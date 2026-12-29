@@ -1,0 +1,17 @@
+.git
+.gitignore
+.github
+.vscode
+.idea
+__pycache__
+*.py[cod]
+*.log
+.env
+.env.*
+.streamlit/secrets.toml
+.venv
+venv
+auto-sync.ps1
+render.yaml
+DEPLOY_ORACLE_CLOUD.md
+docker-compose.yml

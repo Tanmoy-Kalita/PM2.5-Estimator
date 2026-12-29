@@ -1,0 +1,18 @@
+services:
+  pm25-estimator:
+    build: .
+    container_name: pm25-estimator
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    environment:
+      - OMP_NUM_THREADS=2
+      - TF_NUM_INTRAOP_THREADS=2
+      - TF_NUM_INTEROP_THREADS=1
+      - TF_CPP_MIN_LOG_LEVEL=2
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8501/_stcore/health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
