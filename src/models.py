@@ -21,7 +21,7 @@ def load_ml_libs() -> dict:
     )
     from sklearn.linear_model import Ridge
     from sklearn.metrics import mean_squared_error, r2_score
-    from sklearn.model_selection import KFold, cross_val_predict, train_test_split
+    from sklearn.model_selection import KFold, TimeSeriesSplit, train_test_split
     from sklearn.neighbors import KNeighborsRegressor
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import StandardScaler
@@ -44,7 +44,7 @@ def load_ml_libs() -> dict:
         "mean_squared_error": mean_squared_error,
         "r2_score": r2_score,
         "KFold": KFold,
-        "cross_val_predict": cross_val_predict,
+        "TimeSeriesSplit": TimeSeriesSplit,
         "train_test_split": train_test_split,
         "KNeighborsRegressor": KNeighborsRegressor,
         "make_pipeline": make_pipeline,
@@ -122,17 +122,27 @@ def run_training_pipeline(
     r2_score = libs["r2_score"]
     mse_fn = libs["mean_squared_error"]
     KFold = libs["KFold"]
-    cross_val_predict = libs["cross_val_predict"]
+    TimeSeriesSplit = libs["TimeSeriesSplit"]
     tf = libs["tf"]
 
     np.random.seed(42)
     tf.random.set_seed(42)
 
-    X = df[ALL_FEATURES].copy()
-    y = df[TARGET].copy()
+    # Sort chronologically when a Date column exists to prevent future-to-past data leakage
+    has_date = "Date" in df.columns
+    if has_date:
+        df_sorted = df.sort_values("Date").reset_index(drop=True)
+        cv_splitter = TimeSeriesSplit(n_splits=5)
+    else:
+        df_sorted = df.reset_index(drop=True)
+        cv_splitter = KFold(n_splits=5, shuffle=True, random_state=42)
 
+    X = df_sorted[ALL_FEATURES].copy()
+    y = df_sorted[TARGET].copy()
+
+    # Chronological 80/20 split when Date is present (no future rows in training set)
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42, shuffle=True
+        X, y, test_size=0.2, shuffle=(not has_date), random_state=None if has_date else 42
     )
     scaler_X = StandardScaler()
     scaler_y = StandardScaler()
@@ -175,7 +185,7 @@ def run_training_pipeline(
 
     if run_ens:
         with st.spinner("Training Ensemble Methods..."):
-            ensembles = [
+            for ename, estimator in [
                 (
                     "Bagging",
                     libs["BaggingRegressor"](
@@ -192,28 +202,55 @@ def run_training_pipeline(
                         ("lgbm", _make_model("LightGBM", libs)),
                     ]),
                 ),
-                (
-                    "Stacking",
-                    libs["StackingRegressor"](
-                        estimators=[
-                            ("rf", _make_model("RF", libs)),
-                            ("xgb", _make_model("XGBoost", libs)),
-                            ("lgbm", _make_model("LightGBM", libs)),
-                            ("cat", _make_model("CatBoost", libs)),
-                            ("knn", _make_model("KNN", libs)),
-                        ],
-                        final_estimator=libs["Ridge"](),
-                        cv=5,
-                    ),
-                ),
-            ]
-            for ename, estimator in ensembles:
+            ]:
                 estimator.fit(X_train, y_train)
                 yp = estimator.predict(X_test)
                 pred_store[ename] = yp
                 all_results[ename] = dict(zip(["R2", "RMSE", "F1"], eval_regression_and_aqi(y_test, yp)))
 
-            Xb_tr, Xb_val, yb_tr, yb_val = train_test_split(X_train, y_train, test_size=0.2, random_state=42)
+            # Stacking: use manual expanding-window OOF when chronological to avoid
+            # sklearn's cross_val_predict partition restriction with TimeSeriesSplit.
+            stack_base_names = ["RF", "XGBoost", "LightGBM", "CatBoost", "KNN"]
+            if has_date:
+                stack_oof_idx = []
+                stack_oof_rows = []
+                for tr_idx, val_idx in cv_splitter.split(X_train):
+                    fold_preds = []
+                    for bname in stack_base_names:
+                        bm = _make_model(bname, libs)
+                        bm.fit(X_train.iloc[tr_idx], y_train.iloc[tr_idx])
+                        fold_preds.append(bm.predict(X_train.iloc[val_idx]).reshape(-1, 1))
+                    stack_oof_idx.extend(val_idx.tolist())
+                    stack_oof_rows.append(np.hstack(fold_preds))
+
+                meta_X_tr = np.vstack(stack_oof_rows)
+                meta_y_tr = y_train.iloc[stack_oof_idx]
+
+                test_cols = []
+                for bname in stack_base_names:
+                    bm = _make_model(bname, libs)
+                    bm.fit(X_train, y_train)
+                    test_cols.append(bm.predict(X_test).reshape(-1, 1))
+                meta_X_te = np.hstack(test_cols)
+
+                stack_meta = libs["Ridge"]()
+                stack_meta.fit(meta_X_tr, meta_y_tr)
+                yp = stack_meta.predict(meta_X_te)
+            else:
+                stacker = libs["StackingRegressor"](
+                    estimators=[(bname.lower(), _make_model(bname, libs)) for bname in stack_base_names],
+                    final_estimator=libs["Ridge"](),
+                    cv=cv_splitter,
+                )
+                stacker.fit(X_train, y_train)
+                yp = stacker.predict(X_test)
+            pred_store["Stacking"] = yp
+            all_results["Stacking"] = dict(zip(["R2", "RMSE", "F1"], eval_regression_and_aqi(y_test, yp)))
+
+            # Chronological holdout split for blending meta-learner when Date is present
+            Xb_tr, Xb_val, yb_tr, yb_val = train_test_split(
+                X_train, y_train, test_size=0.2, shuffle=(not has_date), random_state=None if has_date else 42
+            )
             btr, bte = [], []
             for base_name in ["RF", "XGBoost", "LightGBM"]:
                 mdl = _make_model(base_name, libs)
@@ -227,12 +264,21 @@ def run_training_pipeline(
             all_results["Blending"] = dict(zip(["R2", "RMSE", "F1"], eval_regression_and_aqi(y_test, yp)))
 
     if run_hyb:
-        # Use out-of-fold predictions for the training meta-feature to avoid target leakage
-        cv_splits = min(5, max(2, len(X_train) // 5))
+        # Use strictly out-of-fold / expanding-window predictions so the LSTM never sees in-sample or future targets
+        n_splits = min(5, max(2, len(X_train) // 5))
+        hyb_splitter = TimeSeriesSplit(n_splits=n_splits) if has_date else KFold(n_splits=n_splits, shuffle=True, random_state=42)
 
         def _train_hybrid(base_name: str):
-            base_oof_model = _make_model(base_name, libs)
-            oof_preds = cross_val_predict(base_oof_model, X_train, y_train, cv=cv_splits).reshape(-1, 1)
+            oof_indices = []
+            oof_values = []
+            for tr_idx, val_idx in hyb_splitter.split(X_train):
+                base_fold = _make_model(base_name, libs)
+                base_fold.fit(X_train.iloc[tr_idx], y_train.iloc[tr_idx])
+                oof_indices.extend(val_idx.tolist())
+                oof_values.extend(base_fold.predict(X_train.iloc[val_idx]).tolist())
+
+            oof_idx_arr = np.array(oof_indices)
+            oof_preds = np.array(oof_values).reshape(-1, 1)
 
             base_full = _make_model(base_name, libs)
             base_full.fit(X_train, y_train)
@@ -242,7 +288,8 @@ def run_training_pipeline(
             oof_sc = meta_scaler.fit_transform(oof_preds)
             test_sc = meta_scaler.transform(test_preds)
 
-            Xh_tr = np.hstack([X_train_sc, oof_sc]).reshape(-1, 1, X_train_sc.shape[1] + 1)
+            Xh_tr = np.hstack([X_train_sc[oof_idx_arr], oof_sc]).reshape(-1, 1, X_train_sc.shape[1] + 1)
+            yh_tr = y_train_sc[oof_idx_arr]
             Xh_te = np.hstack([X_test_sc, test_sc]).reshape(-1, 1, X_test_sc.shape[1] + 1)
 
             m = libs["Sequential"]([
@@ -252,7 +299,7 @@ def run_training_pipeline(
                 libs["Dense"](1, activation="linear"),
             ])
             m.compile(optimizer=libs["Adam"](0.001), loss="mse")
-            m.fit(Xh_tr, y_train_sc, epochs=dl_epochs, batch_size=dl_batch_size, callbacks=[es], verbose=0)
+            m.fit(Xh_tr, yh_tr, epochs=dl_epochs, batch_size=dl_batch_size, callbacks=[es], verbose=0)
             return scaler_y.inverse_transform(m.predict(Xh_te, verbose=0))
 
         for hname, base_name in [
@@ -267,11 +314,10 @@ def run_training_pipeline(
 
     kfold_results: dict = {}
     if run_kfold:
-        kf = KFold(n_splits=5, shuffle=True, random_state=42)
         with st.spinner("Running 5-Fold CV..."):
             for name in ML_MODEL_NAMES:
                 r2s, rmses = [], []
-                for ti, vi in kf.split(X):
+                for ti, vi in cv_splitter.split(X):
                     model = _make_model(name, libs)
                     model.fit(X.iloc[ti], y.iloc[ti])
                     yp = model.predict(X.iloc[vi])
@@ -289,5 +335,6 @@ def run_training_pipeline(
         "kfold_results": kfold_results,
         "y_test": y_test,
         "X_test_index": X_test.index.tolist(),
+        "test_dates": pd.to_datetime(df_sorted["Date"]).iloc[X_test.index].values if has_date else None,
         "ran": True,
     }

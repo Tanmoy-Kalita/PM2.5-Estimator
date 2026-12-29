@@ -172,7 +172,11 @@ def render_model_results_tab(df: pd.DataFrame, display_name: str) -> None:
     yp_comp = np.array(pred_store[comp_model]).flatten()
     y_actual = np.array(y_test).flatten()
 
-    if "Date" in df.columns and len(x_test_idx) == len(y_actual):
+    test_dates = st.session_state.get("test_dates", None)
+    if test_dates is not None and len(test_dates) == len(y_actual):
+        dates = np.array(test_dates)
+        has_dates = True
+    elif "Date" in df.columns and len(x_test_idx) == len(y_actual):
         dates = pd.to_datetime(df["Date"]).iloc[x_test_idx].values
         has_dates = True
     else:
