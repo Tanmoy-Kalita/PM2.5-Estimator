@@ -2,15 +2,16 @@
 
 import numpy as np
 import pandas as pd
-import streamlit as st
+from contextlib import nullcontext
+from functools import lru_cache
 
 from src.config import ALL_FEATURES, BEST_PARAMS, ML_MODEL_NAMES, TARGET
 from src.metrics import eval_regression_and_aqi
 
 
-@st.cache_resource
+@lru_cache(maxsize=1)
 def load_ml_libs() -> dict:
-    """Lazily import heavy ML/DL libraries once per Streamlit server process."""
+    """Lazily import heavy ML/DL libraries once per training process."""
     from catboost import CatBoostRegressor
     from lightgbm import LGBMRegressor
     from sklearn.ensemble import (
@@ -75,7 +76,7 @@ def _make_model(name: str, libs: dict):
     if name == "LightGBM":
         return libs["LGBMRegressor"](**p)
     if name == "CatBoost":
-        return libs["CatBoostRegressor"](**p)
+        return libs["CatBoostRegressor"](**p, allow_writing_files=False)
     raise ValueError(f"Unknown model name: {name}")
 
 
@@ -114,8 +115,15 @@ def run_training_pipeline(
     run_kfold: bool,
     dl_epochs: int,
     dl_batch_size: int,
+    progress=None,
 ) -> dict:
     """Train selected model families and return metrics, predictions, and CV results."""
+    def stage(label):
+        if progress:
+            progress(label)
+        return nullcontext()
+
+    stage("Loading model libraries")
     libs = load_ml_libs()
     train_test_split = libs["train_test_split"]
     StandardScaler = libs["StandardScaler"]
@@ -156,27 +164,26 @@ def run_training_pipeline(
     pred_store: dict = {}
 
     if run_ml:
-        with st.spinner("Training ML Models..."):
-            prog = st.progress(0)
+        with stage("Training ML Models..."):
             for i, name in enumerate(ML_MODEL_NAMES):
                 model = _make_model(name, libs)
                 model.fit(X_train, y_train)
                 yp = model.predict(X_test)
                 pred_store[name] = yp
                 all_results[name] = dict(zip(["R2", "RMSE", "F1"], eval_regression_and_aqi(y_test, yp)))
-                prog.progress((i + 1) / len(ML_MODEL_NAMES))
+                stage(f"Trained {name} ({i + 1}/{len(ML_MODEL_NAMES)})")
 
     if run_dl:
         X_tr_l = X_train_sc.reshape(X_train_sc.shape[0], 1, X_train_sc.shape[1])
         X_te_l = X_test_sc.reshape(X_test_sc.shape[0], 1, X_test_sc.shape[1])
-        with st.spinner("Training SNN..."):
+        with stage("Training SNN..."):
             snn = _create_snn(X_train_sc.shape[1], libs)
             snn.fit(X_train_sc, y_train_sc, epochs=dl_epochs, batch_size=dl_batch_size, callbacks=[es], verbose=0)
             yp = scaler_y.inverse_transform(snn.predict(X_test_sc, verbose=0))
             pred_store["SNN"] = yp
             all_results["SNN"] = dict(zip(["R2", "RMSE", "F1"], eval_regression_and_aqi(y_test, yp)))
 
-        with st.spinner("Training LSTM..."):
+        with stage("Training LSTM..."):
             lstm_model = _create_lstm(X_train_sc.shape[1], libs)
             lstm_model.fit(X_tr_l, y_train_sc, epochs=dl_epochs, batch_size=dl_batch_size, callbacks=[es], verbose=0)
             yp = scaler_y.inverse_transform(lstm_model.predict(X_te_l, verbose=0))
@@ -184,7 +191,7 @@ def run_training_pipeline(
             all_results["LSTM"] = dict(zip(["R2", "RMSE", "F1"], eval_regression_and_aqi(y_test, yp)))
 
     if run_ens:
-        with st.spinner("Training Ensemble Methods..."):
+        with stage("Training Ensemble Methods..."):
             for ename, estimator in [
                 (
                     "Bagging",
@@ -307,14 +314,14 @@ def run_training_pipeline(
             ("XGBoost-LSTM", "XGBoost"),
             ("SVM-LSTM", "SVM"),
         ]:
-            with st.spinner(f"Training {hname} Hybrid..."):
+            with stage(f"Training {hname} Hybrid..."):
                 yp = _train_hybrid(base_name)
                 pred_store[hname] = yp
                 all_results[hname] = dict(zip(["R2", "RMSE", "F1"], eval_regression_and_aqi(y_test, yp)))
 
     kfold_results: dict = {}
     if run_kfold:
-        with st.spinner("Running 5-Fold CV..."):
+        with stage("Running 5-Fold CV..."):
             for name in ML_MODEL_NAMES:
                 r2s, rmses = [], []
                 for ti, vi in cv_splitter.split(X):

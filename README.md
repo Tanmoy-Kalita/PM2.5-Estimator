@@ -5,42 +5,54 @@ colorFrom: blue
 colorTo: green
 sdk: docker
 app_port: 8501
-pinned: false
 ---
 
-# PM2.5 Concentration Estimator
+# PM2.5 Estimator
 
-A modular **Streamlit** web app that estimates and benchmarks `PM2.5` (µg/m³) from satellite/atmospheric gas and meteorological features using **ML**, **Deep Learning**, **Ensemble**, and **Hybrid** models.
+A responsive React and FastAPI website for exploring PM2.5 data and evaluating machine learning, deep learning, ensemble, and hybrid models.
+
+## Run locally with Docker
+
+```powershell
+docker compose up -d --build
+```
+
+Open http://localhost:8501. Docker publishes the port to the local machine only. Stop the service with `docker compose down`.
+
+## Develop locally
+
+Use Python 3.11 and Node.js 22 or newer.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn api.main:app --reload --port 8501
+```
+
+In a second terminal:
+
+```powershell
+npm.cmd ci --prefix frontend
+npm.cmd run dev --prefix frontend
+```
+
+Open http://localhost:5173. Vite proxies API requests to the backend on port 8501.
 
 ## Features
-- **Real-Time Mode:** Worldwide city autocomplete + live reading and ~1 year of daily history via Open-Meteo APIs (no API key required).
-- **Upload CSV Mode:** Analyze your own historical dataset offline.
-- **15 Models (leak-free chronological pipeline):**
-  - ML: Random Forest, XGBoost, SVM (`SVR`), KNN, LightGBM, CatBoost
-  - Deep Learning: SNN, LSTM (`TensorFlow CPU`)
-  - Ensembles: Bagging, Voting, Stacking (expanding-window OOF), Blending
-  - Hybrids: RF-LSTM, XGBoost-LSTM, SVM-LSTM (expanding-window OOF)
-- **5-Fold Time-Series CV**, **US EPA AQI classification**, **interactive comparison tables**, and **CSV exports**.
 
-## Project Structure
-```text
-├── app.py                 # Thin Streamlit entrypoint
-├── src/                   # Core logic (config, AQI, data loader, models, metrics, plots, styles)
-├── ui/                    # Streamlit UI (sidebar, landing page, 5 dashboard tabs)
-├── Dockerfile             # Production Docker image (port 8501)
-├── docker-compose.yml     # Local / VPS one-command deploy
-└── requirements.txt       # Python dependencies (uses tensorflow-cpu)
-```
+- Search for a location and load Open-Meteo air quality and weather history.
+- Upload a CSV with `NO2`, `SO2`, `CO`, `O3`, `Optical_Depth_047`, `temperature_2m`, `RelativeHumidity`, `WindSpeed`, and `PM2.5` columns. A `Date` column is optional and enables chronological evaluation.
+- Train machine learning, dense neural network, LSTM, ensemble, and hybrid models.
+- Compare R², RMSE, MAE, weighted AQI F1, category matches, and cross-validation results.
+- Explore time series, correlations, AQI distributions, and records. Export data and results as CSV.
 
-## Run Locally with Docker
-```bash
-docker compose up --build
-```
-Open `http://localhost:8501`.
+## Architecture
 
-## Deploy on Hugging Face Spaces (Docker SDK)
-1. Create a new Space at [huggingface.co/new-space](https://huggingface.co/new-space).
-2. Choose **SDK: Docker** (Blank template) and **CPU Basic (2 vCPU, 16 GB RAM)**.
-3. Push this repository to the Space's Git remote (or connect/mirror it). The YAML header above configures `sdk: docker` and `app_port: 8501` automatically.
+- `frontend/` contains the React, Vite, and Recharts website.
+- `api/main.py` serves the API and built website.
+- `api/worker.py` runs training in an isolated process. One job runs at a time.
+- `src/` contains data loading, model training, evaluation, and AQI helpers.
 
-> **Note:** On free Hugging Face accounts, Docker compute Spaces may require a **PRO** plan (\$9/mo) depending on account eligibility, and free `cpu-basic` Spaces sleep after 48 hours of inactivity.
+Datasets and results are held in memory and expire after one hour. Restarting the server clears them. Training is resource intensive, especially ensembles and neural networks. The API documentation is available at http://localhost:8501/docs.
+
+Data is provided by [Open-Meteo](https://open-meteo.com/). Consult its terms before commercial use.

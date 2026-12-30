@@ -46,3 +46,9 @@ catboost_info/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Web build artifacts
+node_modules/
+frontend/dist/
+.vite/
+.chat-context/

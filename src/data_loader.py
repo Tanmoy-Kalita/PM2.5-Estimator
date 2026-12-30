@@ -1,15 +1,16 @@
 """Location geocoding, real-time Open-Meteo data ingestion, and CSV loading."""
 
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import pandas as pd
 import requests
-import streamlit as st
+from src.cache import ttl_cache
 
 from src.config import ALL_FEATURES, TARGET
 
 
-@st.cache_data(ttl=300, show_spinner=False)
+@ttl_cache(ttl=300, maxsize=256)
 def search_locations(query: str):
     """Search cities/regions worldwide via Open-Meteo Geocoding API."""
     if not query or len(query.strip()) < 2:
@@ -120,7 +121,7 @@ def _fetch_wx_recent(lat: float, lon: float) -> tuple[pd.DataFrame, str]:
     }), tz
 
 
-@st.cache_data(ttl=1800, show_spinner=False)
+@ttl_cache(ttl=1800, maxsize=32)
 def fetch_realtime_data(lat: float, lon: float) -> tuple[dict, pd.DataFrame]:
     """Fetch current day's live reading plus ~1 year of daily history for model training."""
     today = date.today()
@@ -150,8 +151,11 @@ def fetch_realtime_data(lat: float, lon: float) -> tuple[dict, pd.DataFrame]:
 
     df = pd.merge(df_aq, df_wx, on="datetime", how="inner")
 
-    df_today = df[df["datetime"].dt.date == today].copy()
-    df_valid_today = df_today.dropna(subset=[TARGET])
+    try:
+        local_now = datetime.now(ZoneInfo(tz_str)).replace(tzinfo=None)
+    except ZoneInfoNotFoundError:
+        local_now = datetime.now(timezone.utc).replace(tzinfo=None)
+    df_valid_today = df[df["datetime"] <= local_now].dropna(subset=[TARGET])
     if len(df_valid_today) == 0:
         df_valid_today = df.dropna(subset=[TARGET])
 
