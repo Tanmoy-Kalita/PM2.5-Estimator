@@ -49,9 +49,10 @@ import {
   parseCsv,
 } from "./inference";
 import Landscape from "./Landscape";
-import IndiaLive, { RegionalChart, RegionalResult } from "./IndiaLive";
+import IndiaLive, { RegionalResult } from "./IndiaLive";
+import { LiveHistory, FileHistory } from "./History";
 import { additional, localColumns, otherBatch, transfer } from "./india";
-let national;
+let national, hourly, monitors;
 import "./public.css";
 const github = "https://github.com/Tanmoy-Kalita/PM2.5-Estimator";
 const labels = ["Typical", "Low", "Elevated", "Peak"];
@@ -61,7 +62,8 @@ const names = {
   particle: "PM₁₀ only",
   gas: "Without PM₁₀",
   grid: "Regional model",
-  india: "India · PM₁₀ transfer",
+  india: "India · daily PM₁₀",
+  hourly: "India · live hourly ML",
 };
 const mass = "µg/m³";
 let study;
@@ -291,7 +293,7 @@ function Live({ onRecord }) {
     </div>
   );
 }
-function Csv({ onRecord }) {
+function Csv({ onRecord, onSeries }) {
   const [route, setRoute] = useState("india");
   const [explicit, setExplicit] = useState(false);
   const local = route === "local";
@@ -302,6 +304,10 @@ function Csv({ onRecord }) {
     [busy, setBusy] = useState(false),
     [page, setPage] = useState(0),
     [reveal, setReveal] = useState(false);
+  useEffect(() => {
+    onSeries(rows ? { rows, reveal, pune: route === "pune" } : null);
+    return () => onSeries(null);
+  }, [rows, reveal, route, onSeries]);
   const ref = useRef(),
     token = useRef(0);
   useEffect(
@@ -701,10 +707,10 @@ function Result({ row, regional }) {
       <div className="result empty">
         <Landscape level={0} />
         <Wind />
-        <h2>{regional ? "Regional PM2.5" : "Daily PM2.5 estimate"}</h2>
+        <h2>{regional ? "Hourly PM2.5 prediction" : "Daily PM2.5 estimate"}</h2>
         <p>
           {regional
-            ? "Choose a place to see current conditions and yesterday’s mean."
+            ? "Search India to predict this hour and compare with a nearby monitor."
             : "Results appear here once the required readings are available."}
         </p>
       </div>
@@ -926,7 +932,12 @@ function Sensitivity({ row }) {
 }
 function Report({ model }) {
   const [key, setKey] = useState(model);
-  const r = key === "india" ? national.results : study.results[key],
+  const r =
+      key === "hourly"
+        ? hourly.results
+        : key === "india"
+          ? national.results
+          : study.results[key],
     m = r.stats[r.chosen],
     a = study.outages;
   const cv = (x) => x.map((n) => fmt(n, 2)).join(" ± ");
@@ -949,8 +960,8 @@ function Report({ model }) {
         </div>
         <p>
           Five expanding time folds
-          {key === "india" ? " with unseen cities" : ""} · mean ± standard
-          deviation · {unit}
+          {["india", "hourly"].includes(key) ? " with unseen cities" : ""} ·
+          mean ± standard deviation · {unit}
         </p>
         <div className="summarygrid">
           <span>
@@ -984,7 +995,53 @@ function Report({ model }) {
             </tbody>
           </table>
         </div>
-        {key === "india" ? (
+        {key === "hourly" ? (
+          <>
+            <p>
+              AirRecover uses {r.chosen.toLowerCase()} trained on{" "}
+              {r.train.n.toLocaleString("en-IN")} hourly measurements in{" "}
+              {r.cities.length} cities. Each fold holds out cities and later
+              dates. The final test covers {m.test.n.toLocaleString("en-IN")}{" "}
+              station hours from {Object.keys(r.byCity).length} different
+              cities, 1 Sep to 20 Dec 2026.
+            </p>
+            <p>
+              Seven CAMS signals, local hour and month drive the prediction.
+              Direct CAMS PM₂.₅ is a benchmark only. On readings above 60 {unit}
+              , the model’s MAE was {fmt(r.high.mae, 2)} {unit}.
+            </p>
+            <h3>Unseen cities · hourly error</h3>
+            <p>
+              Lower MAE means a smaller average miss in {unit}. Performance
+              varies by city and season.
+            </p>
+            <div className="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>City</th>
+                    <th>Station hours</th>
+                    <th>AirRecover MAE</th>
+                    <th>CAMS MAE</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(r.byCity).map(([city, v]) => (
+                    <tr key={city}>
+                      <td>{city}</td>
+                      <td>{v.n}</td>
+                      <td>{fmt(v.mae, 2)}</td>
+                      <td>{fmt(v.cams.mae, 2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <a href={github + "/blob/main/research/HOURLY.md"}>
+              Read the hourly study ↗
+            </a>
+          </>
+        ) : key === "india" ? (
           <>
             <p>
               We compared ridge and boosting by validation MAE using measured
@@ -999,8 +1056,8 @@ function Report({ model }) {
               checked on {r.external.n} days in{" "}
               {Object.keys(r.external.byCity).length} more cities. MAE was{" "}
               {fmt(r.external.mae, 2)} and RMSE was {fmt(r.external.rmse, 2)}{" "}
-              {unit}. These results apply to the daily PM₁₀ model. Current
-              regional values come directly from CAMS.
+              {unit}. These results apply to the daily PM₁₀ model. Live
+              estimates use a separate hourly model.
             </p>
             <table>
               <thead>
@@ -1109,6 +1166,8 @@ function Report({ model }) {
   );
 }
 function App() {
+  const [match, setMatch] = useState(null),
+    [series, setSeries] = useState(null);
   const [area, setArea] = useState("india");
   const [mode, setMode] = useState(0),
     [manual, setManual] = useState(() => sample(0)),
@@ -1230,8 +1289,8 @@ function App() {
                   </div>
                   {regional ? (
                     <IndiaLive
-                      study={study}
-                      india={national}
+                      hourly={hourly}
+                      monitors={monitors}
                       onRecord={setExternal}
                     />
                   ) : (
@@ -1239,14 +1298,14 @@ function App() {
                   )}
                 </>
               ) : (
-                <Csv onRecord={setExternal} />
+                <Csv onRecord={setExternal} onSeries={setSeries} />
               )}
             </section>
             {regional && row ? (
               <RegionalResult
-                india={national}
+                onMatch={setMatch}
+                hourly={hourly}
                 row={row}
-                study={study}
                 key={row.site + row.time}
               />
             ) : (
@@ -1267,15 +1326,17 @@ function App() {
               />
             )}
           </div>
+          {regional && row && <LiveHistory row={row} match={match} />}
+          {mode === 2 && series && (
+            <FileHistory series={series} study={study} />
+          )}
           <div className="cols lower">
-            {regional
-              ? row?.values && <RegionalChart row={row} />
-              : row && !local && <Sensitivity row={row} />}
+            {!regional && row && !local && <Sensitivity row={row} />}
             <section className="card about">
               <h2>How it works</h2>
               <p>
                 {regional
-                  ? "Open-Meteo returns a CAMS regional estimate for your coordinates. A nearby station, when listed, can provide a separate archived daily measurement."
+                  ? "AirRecover predicts PM₂.₅ from seven atmospheric inputs on the CAMS grid, plus hour and month. Nearby station measurements are used only to check the model at the same location and hour."
                   : mode === 2
                     ? "Use the India model with daily PM₁₀, learn from your own station history, or use the four Pune station models. Original measurements stay in your export."
                     : "When a PM₂.₅ sensor goes offline, other instruments may still report. These presets use four Pune stations. Choose Live data for any Indian location or Upload CSV for your own station."}
@@ -1283,8 +1344,8 @@ function App() {
               <div className="pipeline">
                 {[
                   [Database, regional ? "Location" : "Readings"],
-                  [CircleCheck, regional ? "Grid cell" : "Unit checks"],
-                  [Layers, regional ? "CAMS" : "Model"],
+                  [CircleCheck, regional ? "CAMS inputs" : "Unit checks"],
+                  [Layers, regional ? "ML model" : "Model"],
                   [Gauge, "PM₂.₅"],
                 ].map(([I, title], i) => (
                   <React.Fragment key={title}>
@@ -1305,7 +1366,11 @@ function App() {
         {report && (
           <Report
             model={
-              regional || model === "india" || local ? "india" : model || "full"
+              regional
+                ? "hourly"
+                : model === "india" || local
+                  ? "india"
+                  : model || "full"
             }
           />
         )}
@@ -1328,14 +1393,17 @@ function App() {
 const root = createRoot(document.getElementById("root"));
 root.render(<p className="loading">Loading the models…</p>);
 Promise.all(
-  ["study", "india"].map((k) =>
+  ["study", "india", "hourly", "monitors"].map((k) =>
     fetch("./" + k + ".json", { cache: "no-cache" }).then((r) => {
       if (!r.ok) throw Error();
       return r.json();
     }),
   ),
 )
-  .then(([s, india]) => {
+  .then(([s, india, live, stations]) => {
+    if (live.schema !== 1 || !live.model || !stations.stations) throw Error();
+    hourly = live;
+    monitors = stations;
     if (!india.model || !india.results?.external) throw Error();
     national = india;
     if (s.schema !== 1 || !s.models || !s.samples?.length) throw Error();

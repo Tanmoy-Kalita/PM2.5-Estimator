@@ -16,6 +16,11 @@ def check(browser, width):
         viewport=dict(width=width, height=885), accept_downloads=True
     )
     errors = []
+    weather = []
+    page.on(
+        "request",
+        lambda r: weather.append(r.url) if "/v1/air-quality?" in r.url else None,
+    )
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     page.on("response", lambda r: errors.append(r.status) if r.status >= 400 else None)
@@ -54,17 +59,60 @@ def check(browser, width):
         if page.locator(".matches button").count():
             page.locator(".matches button").first.click()
         page.locator(".region").wait_for()
-        assert len(page.locator(".spark span").all()) == 24
+        page.get_by_role("slider", name="Inspect timeline").wait_for()
         print(width, name, page.locator(".region .value").inner_text(), flush=True)
         assert float(page.locator(".region .value strong").inner_text()) >= 0
+        see("AirRecover ML")
+        assert page.locator(".features span").count() == 7
+        if not name.startswith("34"):
+            page.locator(".matchedValues").wait_for(timeout=35000)
+            print(
+                name,
+                page.locator(".stationName").inner_text(),
+                page.locator(".matchedTime").inner_text(),
+                page.locator(".matchedValues").inner_text().replace("\n", " "),
+                flush=True,
+            )
         if name == "Guwahati":
-            click("Check archived measurement")
-            see("measured on")
+            see("Prediction vs measurement")
             snap("india")
+            click("Absolute error")
+            expect(page.locator(".legend .error")).to_be_visible()
+            chart = page.get_by_role("slider", name="Inspect timeline")
+            chart.press("Home")
+            expect(chart).to_have_attribute("aria-valuenow", "1")
+            click("Next reading")
+            expect(chart).to_have_attribute("aria-valuenow", "2")
+            click("Previous reading")
+            chart.hover(position={"x": 110, "y": 50})
+            chart.press("End")
+            snap("errors")
+            page.get_by_label("Hourly profile").select_option("point")
+            see("Yesterday’s predictions")
+            expect(chart).to_have_attribute("aria-valuemax", "24")
+            page.get_by_label("Hourly profile").select_option("station")
+            page.locator(".pairs summary").click()
+            matched = page.locator(".pairs tbody tr").all()
+            assert len(matched) > 0
+            for tr in matched:
+                _, a, b, d = tr.locator("td").all_inner_texts()
+                assert abs(abs(float(a) - float(b)) - float(d)) < 0.151
+            page.locator(".pairs summary").click()
+            page.get_by_label("Comparison station").select_option(index=2)
+            page.locator(".matchedValues").wait_for(timeout=35000)
+            page.get_by_role("link", name="Model study").click()
+            expect(page.get_by_label("Evaluation model")).to_have_value("hourly")
+            see("16.72")
+            see("18.51")
+            snap("hourly")
+            page.get_by_role("link", name="Estimator", exact=True).click()
             click("Refresh location")
             page.locator(".region").wait_for()
         elif name.startswith("34"):
             see("34.1650")
+            see("No listed monitor")
+            assert page.locator(".matchedValues").count() == 0
+    assert weather and all("pm2_5" not in link and "pm10" in link for link in weather)
     page.route("**/v1/air-quality?*", lambda r: r.fulfill(json={"current": {}}))
     click("Refresh location")
     see("Missing or invalid")
@@ -86,6 +134,8 @@ def check(browser, width):
     see("India PM₁₀ model")
     click("Check against 1 known reading")
     see("File MAE")
+    page.get_by_label("Chart station").select_option("Patna")
+    expect(page.locator(".timeline")).to_contain_text("Patna")
     snap("national")
     page.locator(".route select").select_option("local")
     click("Estimate rows")
@@ -100,6 +150,9 @@ def check(browser, width):
     see("Local ridge regression")
     click("Check against 24 known readings")
     see("File MAE")
+    expect(page.locator(".timeline")).to_contain_text("24 matched")
+    click("Absolute error")
+    page.get_by_role("slider", name="Inspect timeline").press("Home")
     snap("private")
     with page.expect_download() as ev:
         click("Export results")

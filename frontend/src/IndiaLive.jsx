@@ -1,17 +1,11 @@
 import React, { useState, useRef, useEffect } from "react";
-import {
-  Search,
-  ArrowRight,
-  MapPin,
-  RefreshCw,
-  Radio,
-  Clock3,
-} from "lucide-react";
-import { places, regional, nearest, transfer } from "./india";
-import { liveStation, datestr, fmt, unit } from "./inference";
+import { Search, MapPin, RefreshCw, Radio, Clock3 } from "lucide-react";
+import { places } from "./india";
+import { regional, stationCheck, signals, slotLabel } from "./hourly";
+import { datestr, fmt, unit } from "./inference";
 import Landscape from "./Landscape";
 
-export default function IndiaLive({ study, india, onRecord }) {
+export default function IndiaLive({ hourly, monitors, onRecord }) {
   const [query, setQuery] = useState(""),
     [options, setOptions] = useState([]),
     [active, setActive] = useState(null),
@@ -32,7 +26,7 @@ export default function IndiaLive({ study, india, onRecord }) {
     const c = new AbortController();
     current.current = c;
     const t = setTimeout(() => c.abort("timeout"), 24000);
-    setBusy(selected ? "Fetching regional data…" : "Finding locations…");
+    setBusy(selected ? "Fetching model inputs…" : "Finding locations…");
     try {
       let point = selected;
       if (!point) {
@@ -43,11 +37,16 @@ export default function IndiaLive({ study, india, onRecord }) {
         point = results[0];
       }
       setActive(point);
-      setBusy("Fetching regional data…");
-      const data = await regional(point, c.signal);
+      setBusy("Fetching model inputs…");
+      const data = await regional(
+        point,
+        c.signal,
+        hourly.model,
+        monitors.stations,
+      );
       if (!c.signal.aborted) {
         setLoaded(data);
-        onRecord({ ...data, near: nearest(india.stations, point) });
+        onRecord(data);
       }
     } catch (e) {
       if (c.signal.reason === "timeout")
@@ -148,43 +147,205 @@ export default function IndiaLive({ study, india, onRecord }) {
           {fmt(loaded.point.lon, 4)}° E
         </div>
       )}
-      <p>
-        Search results are limited to India. Coordinates work for villages and
-        unlisted places. Searches and coordinates go to Open-Meteo.
-      </p>
+      {loaded ? (
+        <details className="features" open>
+          <summary>Model inputs · CAMS Global</summary>
+          <div>
+            {Object.entries(signals).map(([k, name]) => (
+              <span key={k}>
+                {name}
+                <b>
+                  {fmt(loaded.inputs[k], k === "aerosol_optical_depth" ? 2 : 1)}{" "}
+                  {k === "aerosol_optical_depth" ? "" : unit}
+                </b>
+              </span>
+            ))}
+          </div>
+          <small>
+            We also use hour and month in India. The model receives no PM₂.₅
+            value.
+          </small>
+        </details>
+      ) : (
+        <p>
+          Choose a place to run the model. For unlisted towns or villages, enter
+          latitude and longitude. Searches and coordinates go to Open-Meteo.
+        </p>
+      )}
     </div>
   );
 }
 
-export function RegionalResult({ row, study, india }) {
-  const [station, setStation] = useState(null),
-    [loading, setLoading] = useState(false),
-    [message, setMessage] = useState("");
-  const controller = useRef();
-  useEffect(() => () => controller.current?.abort(), []);
-  async function fetchStation() {
-    const c = new AbortController();
-    controller.current = c;
-    const t = setTimeout(() => c.abort("timeout"), 25000);
-    setLoading(true);
-    setMessage("");
-    try {
-      const item = await liveStation(study, row.near.site, c.signal, row.near);
-      if (!c.signal.aborted)
-        setStation({
-          ...item,
-          prediction:
-            item.pm10 != null ? transfer(india, item.date, item.pm10) : null,
-        });
-    } catch (e) {
-      setMessage(
-        "No recent observation available for this station. The regional value is separate.",
-      );
-    } finally {
-      clearTimeout(t);
-      setLoading(false);
+function StationHistory({ row, model, onMatch }) {
+  const [index, setIndex] = useState(-1),
+    [attempt, setAttempt] = useState(0),
+    [check, setCheck] = useState(null),
+    [error, setError] = useState("");
+  const stations = row.candidates;
+  useEffect(() => {
+    onMatch(check ? { row, check } : null);
+    return () => onMatch(null);
+  }, [check, row, onMatch]);
+  useEffect(() => {
+    if (!stations.length) return;
+    const c = new AbortController(),
+      timer = setTimeout(() => c.abort("timeout"), 28000);
+    let active = true;
+    setCheck(null);
+    setError("");
+    async function verify() {
+      let failed = false;
+      for (const station of index < 0
+        ? stations.slice(0, 3)
+        : [stations[index]]) {
+        try {
+          const result = await stationCheck(model, station, c.signal);
+          if (active && result) {
+            setCheck(result);
+            return;
+          }
+        } catch {
+          failed = true;
+        }
+        if (!active || c.signal.aborted) break;
+      }
+      if (active)
+        setError(
+          failed
+            ? "Couldn't complete the station check. The hourly estimate is still available."
+            : "No matching station hours in the past 14 days.",
+        );
     }
-  }
+    verify().finally(() => clearTimeout(timer));
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      c.abort();
+    };
+  }, [index, attempt, row, model]);
+  const latest = check?.pairs.at(-1);
+  return (
+    <div className="stationHistory">
+      <div className="between">
+        <b>Check against a monitor</b>
+        <small>OpenAQ archive</small>
+      </div>
+      {!stations.length ? (
+        <p>
+          No listed monitor within 35 km. There is no measured value to compare
+          here.
+        </p>
+      ) : (
+        <>
+          {stations.length > 1 && (
+            <select
+              aria-label="Comparison station"
+              value={index}
+              onChange={(e) => {
+                setCheck(null);
+                setError("");
+                setIndex(+e.target.value);
+              }}
+            >
+              <option value={-1}>Nearest reporting station</option>
+              {stations.map((s, i) => (
+                <option key={s.site} value={i}>
+                  {s.name} · {fmt(s.km)} km
+                </option>
+              ))}
+            </select>
+          )}
+          <div role="status">
+            {error ? (
+              <>
+                <p>{error}</p>
+                <button
+                  className="text"
+                  onClick={() => setAttempt(attempt + 1)}
+                >
+                  Retry station check <RefreshCw />
+                </button>
+              </>
+            ) : !check ? (
+              <p className="checking">
+                Matching a recent observation with the model…
+              </p>
+            ) : (
+              <>
+                <p className="stationName">
+                  <a
+                    href={
+                      "https://explore.openaq.org/locations/" +
+                      check.station.site
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {check.station.name} ↗
+                  </a>{" "}
+                  · {fmt(check.station.km)} km away
+                </p>
+                <span className="matchedTime">
+                  {datestr(check.date)} ·{" "}
+                  {slotLabel(+latest.stamp.slice(11, 13))}
+                </span>
+                <div className="matchedValues">
+                  <span>
+                    Predicted<strong>{fmt(latest.predicted)}</strong>
+                  </span>
+                  <span>
+                    Measured<strong>{fmt(latest.actual)}</strong>
+                  </span>
+                  <span>
+                    Abs. error<strong>{fmt(latest.error)}</strong>
+                  </span>
+                </div>
+                <small>
+                  All values in {unit}. Station reports are delayed. We reran
+                  the same model at this monitor for the hour shown.
+                </small>
+                <details className="pairs">
+                  <summary>
+                    {check.pairs.length} matched hours · MAE {fmt(check.mae, 2)}{" "}
+                    {unit}
+                  </summary>
+                  <p>
+                    Each hourly mean includes at least three quarter-hour
+                    readings. The times below mark the start of each hour in
+                    India.
+                  </p>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Hour</th>
+                        <th>Predicted</th>
+                        <th>Measured</th>
+                        <th>Error</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {check.pairs.map((pair) => (
+                        <tr key={pair.stamp}>
+                          <td>{pair.stamp.slice(11)}</td>
+                          <td>{fmt(pair.predicted)}</td>
+                          <td>{fmt(pair.actual)}</td>
+                          <td>{fmt(pair.error)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </details>
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function RegionalResult({ row, hourly, onMatch }) {
+  const { result: r } = row;
   return (
     <div className="result region">
       <div className="view">
@@ -192,112 +353,41 @@ export function RegionalResult({ row, study, india }) {
         <div className="resulthead">
           <span>
             <Radio />
-            Current PM₂.₅
+            Hourly PM₂.₅ prediction
           </span>
-          <span className="tag">Regional model</span>
+          <span className="tag">AirRecover ML</span>
         </div>
         <div className="value" aria-live="polite">
-          <strong>{fmt(row.now)}</strong> {unit}
+          <strong>{fmt(r.estimate)}</strong> {unit}
         </div>
         <div className="location">
           <MapPin />
           {row.point.name}
         </div>
         <small>
-          {datestr(row.date)} · {row.time} IST
+          {datestr(row.date)} · {slotLabel(+row.time.slice(0, 2))}
         </small>
       </div>
       <div className="details">
-        <b>CAMS Global · about 45 km resolution</b>
-        <p>
-          This modeled value represents a broad area. Local traffic, smoke and
-          street-level conditions can differ.
+        <div className="between">
+          <b>Estimated range</b>
+          <b>
+            {fmt(r.lower)} – {fmt(r.upper)} {unit}
+          </b>
+        </div>
+        <p className="small">
+          Based on regional inputs at roughly 45 km resolution. The range
+          covered {fmt(hourly.results.coverage * 100)}% of held-out station
+          hours. Pollution peaks can be underestimated.
         </p>
-        {row.mean !== null ? (
-          <div className="interval">
-            <span>{datestr(row.day)} · daily mean</span>
-            <b>
-              {fmt(row.mean)} {unit}
-            </b>
-          </div>
-        ) : (
-          <small>Incomplete data for yesterday.</small>
+        {!!r.outside.length && (
+          <p className="alert">
+            Outside the training range for{" "}
+            {r.outside.map((k) => signals[k]).join(", ")}. Use caution.
+          </p>
         )}
-        {row.near && (
-          <div className="archive-note">
-            <small>
-              Nearby OpenAQ archive · {row.near.name}, {row.near.city} ·{" "}
-              {row.near.km} km away
-            </small>
-            {station ? (
-              <div className="sample">
-                {station.pm25 != null ? (
-                  <p>
-                    <b>
-                      {fmt(station.pm25)} {unit}
-                    </b>{" "}
-                    measured on {datestr(station.date)}. This is a delayed daily
-                    observation.
-                  </p>
-                ) : (
-                  <p>No daily PM₂.₅ observation for {datestr(station.date)}.</p>
-                )}
-                {station.prediction && (
-                  <p>
-                    India model ·{" "}
-                    <b>
-                      {fmt(station.prediction.estimate)} {unit}
-                    </b>{" "}
-                    estimated from daily PM₁₀ of {fmt(station.pm10)} {unit}.{" "}
-                    {station.prediction.outside.length > 0
-                      ? "Outside the training range."
-                      : ""}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <button
-                className="text"
-                disabled={loading}
-                onClick={fetchStation}
-              >
-                {loading ? "Checking station…" : "Check archived measurement"}
-                <ArrowRight />
-              </button>
-            )}
-            {message && <p role="status">{message}</p>}
-          </div>
-        )}
+        <StationHistory row={row} model={hourly.model} onMatch={onMatch} />
       </div>
     </div>
-  );
-}
-export function RegionalChart({ row }) {
-  const max = Math.max(...row.values, 1);
-  return (
-    <section className="card hourly">
-      <h2>Yesterday’s hourly profile</h2>
-      <p>
-        {datestr(row.day)} · Regional PM₂.₅ in {unit} · IST
-      </p>
-      <div className="spark">
-        {row.values.map((v, h) => (
-          <span
-            key={h}
-            title={h + ":00 IST · " + fmt(v) + " " + unit}
-            style={{ height: (100 * v) / max + "%" }}
-          />
-        ))}
-      </div>
-      <div className="between">
-        <small>00:00</small>
-        <small>12:00</small>
-        <small>23:00</small>
-      </div>
-      <p>
-        Low <b>{fmt(Math.min(...row.values))}</b> · High{" "}
-        <b>{fmt(Math.max(...row.values))}</b> {unit}
-      </p>
-    </section>
   );
 }

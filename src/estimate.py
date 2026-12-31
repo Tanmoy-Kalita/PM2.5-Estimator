@@ -49,7 +49,66 @@ def score(model, values):
     return max(0.0, y)
 
 
+@lru_cache(maxsize=1)
+def hourly_artifact():
+    root = Path(__file__).resolve().parents[1] / "frontend"
+    source = root / "public/hourly.json"
+    return json.loads(
+        (source if source.exists() else root / "dist/hourly.json").read_bytes()
+    )
+
+
+def hourly_estimate(site, stamp, inputs):
+    model = hourly_artifact()["model"]
+    t = datetime.fromisoformat(stamp)
+    now = datetime.now(timezone(timedelta(hours=5, minutes=30))).replace(tzinfo=None)
+    if (
+        not site.strip()
+        or len(site) > 120
+        or t.tzinfo is not None
+        or t.isoformat(timespec="minutes") != stamp
+        or t.minute
+        or t > now
+    ):
+        raise ValueError(
+            "Supply a location and YYYY-MM-DDTHH:00 in India up to the current hour."
+        )
+    if set(inputs) != set(model["required"]) or any(
+        isinstance(v, bool)
+        or not isinstance(v, (int, float))
+        or not isfinite(v)
+        or not 0 <= v <= (20 if k == "aerosol_optical_depth" else 100000)
+        for k, v in inputs.items()
+    ):
+        raise ValueError("Provide the seven hourly predictors with valid units.")
+    h = t.hour * pi / 12
+    m = (t.month - 1) * pi / 6
+    v = dict(
+        inputs,
+        hourSin=round(sin(h), 8),
+        hourCos=round(cos(h), 8),
+        monthSin=round(sin(m), 8),
+        monthCos=round(cos(m), 8),
+    )
+    y = score(model, [v[k] for k in model["order"]])
+    offset = model["radius"] * (y + 15)
+    return dict(
+        model="hourly",
+        unit="µg/m³",
+        estimate=y,
+        lower=max(0, y - offset),
+        upper=y + offset,
+        outside=[
+            k
+            for k in model["required"]
+            if not model["domain"][k][0] <= inputs[k] <= model["domain"][k][1]
+        ],
+    )
+
+
 def estimate(data, site, day, inputs, source="station"):
+    if source == "hourly":
+        return hourly_estimate(site, day, inputs)
     if source not in {"grid", "india", "station"}:
         raise ValueError("Invalid source.")
     if source == "india":

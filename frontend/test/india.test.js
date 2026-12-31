@@ -2,13 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseCsv } from "../src/inference.js";
-import {
-  otherBatch,
-  localColumns,
-  places,
-  nearest,
-  regional,
-} from "../src/india.js";
+import { otherBatch, localColumns, places } from "../src/india.js";
+import { nearby, regional } from "../src/hourly.js";
 const data = (name) =>
   JSON.parse(
     readFileSync(new URL("../public/" + name + ".json", import.meta.url)),
@@ -79,10 +74,10 @@ test("India coordinate and feed checks", async (t) => {
   assert.deepEqual((await places("19.08,72.88"))[0].lat, 19.08);
   await assert.rejects(places("0,0"));
   assert.equal(
-    nearest(i.stations, { lat: 26.18, lon: 91.74 }).city,
+    nearby(i.stations, { lat: 26.18, lon: 91.74 })[0].city,
     "Guwahati",
   );
-  assert.equal(nearest(i.stations, { lat: 10, lon: 92 }), undefined);
+  assert.equal(nearby(i.stations, { lat: 10, lon: 92 })[0], undefined);
   t.mock.method(globalThis, "fetch", async () => ({
     ok: true,
     json: async () => ({
@@ -91,5 +86,5 @@ test("India coordinate and feed checks", async (t) => {
       current: { time: "2020-02-20T01:30", pm2_5: 60 },
     }),
   }));
-  await assert.rejects(regional({ lat: 26, lon: 91 }), /stale/);
+  await assert.rejects(regional({ lat: 26, lon: 91 }), /invalid/);
 });

@@ -1,0 +1,234 @@
+.timeline {
+  margin: 22px 0;
+  --predicted: #087866;
+  --actual: #d47529;
+  --error: #ab4264;
+}
+.timeline h2 svg {
+  height: 22px;
+  width: 22px;
+  margin-right: 9px;
+  color: var(--predicted);
+}
+.timelineTitle,
+.chartControls,
+.chartInfo,
+.legend,
+.stepper,
+.legend span,
+.pillSwitch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.timelineTitle {
+  align-items: flex-start;
+  gap: 14px;
+}
+.timelineTitle > div {
+  min-width: 0;
+  max-width: 100%;
+}
+.timelineTitle p {
+  margin: 7px 0 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.chartControls {
+  gap: 12px;
+}
+.chartControls select {
+  width: auto;
+  max-width: 200px;
+  height: 37px;
+  font-size: 13px;
+  margin: 0;
+}
+.pillSwitch {
+  border: 1px solid var(--line);
+  padding: 3px;
+  background: #f3f7f6;
+  border-radius: 10px;
+}
+.pillSwitch button {
+  font-size: 13px;
+  color: var(--muted);
+  padding: 7px 11px;
+  border-radius: 7px;
+}
+.pillSwitch [aria-pressed="true"] {
+  background: white;
+  color: var(--green);
+  box-shadow: 0 1px 4px #153d3630;
+}
+.chartInfo {
+  margin: 21px 0;
+  justify-content: space-between;
+  gap: 15px;
+  background: #f5f9f8;
+  padding: 12px 15px;
+  border-radius: 12px;
+}
+.stepper {
+  gap: 8px;
+}
+.stepper button {
+  border: 1px solid var(--line);
+  background: white;
+  height: 29px;
+  width: 29px;
+  border-radius: 8px;
+}
+.stepper b {
+  min-width: 90px;
+  text-align: center;
+  font-size: 14px;
+}
+.legend {
+  gap: 16px;
+  font-size: 13px;
+}
+.legend span {
+  gap: 6px;
+}
+.legend b {
+  font: 800 19px Manrope;
+  letter-spacing: -0.6px;
+  min-width: 43px;
+  font-variant-numeric: tabular-nums;
+}
+.timeline .predicted {
+  color: var(--predicted);
+}
+.timeline .actual {
+  color: var(--actual);
+}
+.timeline .error {
+  color: var(--error);
+}
+.legend .actual {
+  color: #a3541a;
+}
+.legend i {
+  width: 9px;
+  height: 9px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.series {
+  padding: 10px 29px 33px 44px;
+}
+.plot {
+  height: 205px;
+  position: relative;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+.plot > * {
+  pointer-events: none;
+  user-select: none;
+}
+.rule {
+  position: absolute;
+  width: 100%;
+  border-top: 1px dashed #d8e5e1;
+}
+.rule:first-child {
+  border-top-style: solid;
+}
+.rule small {
+  position: absolute;
+  right: calc(100% + 8px);
+  transform: translateY(-50%);
+  font-variant-numeric: tabular-nums;
+}
+.tick {
+  position: absolute;
+  bottom: -24px;
+  transform: translateX(-50%);
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.plot .lines {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  overflow: visible;
+}
+.lines path {
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
+}
+.lines path.dots {
+  stroke-width: 5;
+}
+.guide {
+  position: absolute;
+  height: 100%;
+  border-left: 1px dashed #688780;
+}
+.guide i {
+  position: absolute;
+  transform: translate(-55%, 50%);
+  border-radius: 50%;
+  height: 12px;
+  width: 12px;
+  background: currentColor;
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px currentColor;
+}
+@media (max-width: 700px) {
+  .plot {
+    height: 162px;
+  }
+  .timeline {
+    margin: 15px 0;
+  }
+  .timelineTitle h2 {
+    font-size: 18px;
+  }
+  .series {
+    padding: 7px 20px 30px 32px;
+  }
+  .tick,
+  .rule small {
+    font-size: 10px;
+  }
+  .legend {
+    gap: 7px;
+    font-size: 12px;
+  }
+  .legend span {
+    gap: 4px;
+  }
+  .legend b {
+    font-size: 16px;
+    min-width: 31px;
+  }
+  .legend i {
+    height: 6px;
+    width: 6px;
+  }
+  .chartInfo {
+    padding: 11px;
+    gap: 10px;
+    margin: 15px 0;
+  }
+  .lines path {
+    stroke-width: 2;
+  }
+  .chartControls {
+    gap: 8px;
+  }
+  .pillSwitch button {
+    padding: 7px 10px;
+  }
+  .chartControls select {
+    font-size: 12px;
+    max-width: 150px;
+  }
+}

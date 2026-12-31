@@ -22,7 +22,7 @@ from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from typing import Literal
 from pydantic import ConfigDict
-from src.estimate import bundle, estimate, india_artifact
+from src.estimate import bundle, estimate, india_artifact, hourly_artifact
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -185,7 +185,7 @@ class Prediction(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", allow_inf_nan=False)
     site: str
     date: str
-    source: Literal["station", "grid", "india"] = "station"
+    source: Literal["station", "grid", "india","hourly"] = "station"
     inputs: dict[str, float]
 
 
@@ -205,6 +205,7 @@ def health():
             "status": "ok",
             "study": bundle()["sha256"],
             "india": india_artifact()["results"]["sha256"],
+                "hourly":hourly_artifact()["results"]["sha256"],
         }
     except (OSError, KeyError, ValueError) as exc:
         raise HTTPException(

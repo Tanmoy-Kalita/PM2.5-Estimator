@@ -89,6 +89,32 @@ def test_india():
     assert client.post("/predict", json={**req, "site": " "}).status_code == 422
 
 
+def test_hourly():
+    x = dict(
+        pm10=111,
+        nitrogen_dioxide=18,
+        sulphur_dioxide=10,
+        carbon_monoxide=540,
+        ozone=32,
+        dust=45,
+        aerosol_optical_depth=0.57,
+    )
+    req = dict(site="Kolkata", date="2026-09-30T14:00", source="hourly", inputs=x)
+    actual = client.post("/predict", json=req)
+    assert actual.status_code == 200
+    assert actual.json() == estimate(study, req["site"], req["date"], x, "hourly")
+    for bad in [
+        dict(inputs={**x, "pm25": 45}),
+        dict(inputs={**x, "dust": -1}),
+        dict(inputs={**x, "ozone": None}),
+        dict(inputs={}),
+        dict(date="2099-10-01T12:00"),
+        dict(date="2026-01-02T02:30"),
+        dict(date="2026-01-02T02:00Z"),
+    ]:
+        assert client.post("/predict", json={**req, **bad}).status_code == 422
+
+
 def test_config():
     for url in ["/health", "/api/health"]:
         assert client.get(url).json()["study"] == study["sha256"]

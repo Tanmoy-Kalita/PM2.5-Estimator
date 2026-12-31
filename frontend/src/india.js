@@ -11,7 +11,6 @@ const fail = (s) => {
   throw Error(s);
 };
 const finiteMass = (v) => Number.isFinite(v) && v >= 0 && v <= 2000;
-const validUnit = (u) => u === unit || u === "μg/m³";
 export async function places(query, signal) {
   const q = query.trim();
   if (q.length < 2) fail("Enter an Indian city, town or latitude, longitude.");
@@ -65,71 +64,6 @@ export async function places(query, signal) {
     fail("No matches in India. Try the nearest town or latitude, longitude.");
   return rows;
 }
-export function nearest(stations, point) {
-  const rad = Math.PI / 180;
-  return Object.entries(stations)
-    .map(([site, s]) => {
-      const a =
-        Math.sin(((point.lat - s.lat) * rad) / 2) ** 2 +
-        Math.cos(point.lat * rad) *
-          Math.cos(s.lat * rad) *
-          Math.sin(((point.lon - s.lon) * rad) / 2) ** 2;
-      return { ...s, site, km: Math.round(12742 * Math.asin(Math.sqrt(a))) };
-    })
-    .filter((x) => x.km <= 35)
-    .sort((a, b) => a.km - b.km)[0];
-}
-export async function regional(point, signal) {
-  const params = new URLSearchParams({
-    latitude: point.lat,
-    longitude: point.lon,
-    domains: "cams_global",
-    timezone: "Asia/Kolkata",
-    current: "pm2_5",
-    hourly: "pm2_5",
-    past_days: 1,
-    forecast_days: 1,
-  });
-  const d = await (
-    await get(
-      "https://air-quality-api.open-meteo.com/v1/air-quality?" + params,
-      signal,
-    )
-  ).json();
-  const { current: c, hourly: h } = d;
-  if (
-    d.utc_offset_seconds !== 19800 ||
-    !validUnit(d.current_units?.pm2_5) ||
-    !finiteMass(c?.pm2_5) ||
-    !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(c?.time)
-  )
-    fail("Missing or invalid regional data. Retry later.");
-  const age = Date.now() - Date.parse(c.time + "+05:30");
-  if (!Number.isFinite(age) || age > 3 * 3600000 || age < -3600000)
-    fail("The regional update is stale. Check your clock or retry later.");
-  const day = dayAgo(),
-    values = h?.pm2_5?.slice(0, 24);
-  const complete =
-    validUnit(d.hourly_units?.pm2_5) &&
-    values?.length === 24 &&
-    values.every(
-      (v, i) =>
-        finiteMass(v) &&
-        h.time?.[i] === day + "T" + String(i).padStart(2, "0") + ":00",
-    );
-  return {
-    point,
-    source: "regional",
-    site: point.name,
-    date: c.time.slice(0, 10),
-    time: c.time.slice(11),
-    now: c.pm2_5,
-    day,
-    values: complete ? values : null,
-    mean: complete ? values.reduce((a, b) => a + b, 0) / 24 : null,
-  };
-}
-
 export const additional = {
   no2: ["NO₂", unit, 2000],
   so2: ["SO₂", unit, 5000],

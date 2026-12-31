@@ -868,6 +868,109 @@ details table {
     font-size: 11px;
   }
 }
+.features,
+.stationHistory {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.features {
+  padding-top: 0;
+}
+.features > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 2px 0 10px;
+}
+.features span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.features b {
+  font-size: 14px;
+  color: var(--ink);
+  margin-left: 7px;
+}
+.stationHistory .between b {
+  font-size: 15px;
+}
+.stationHistory .stationName {
+  margin: 12px 0 4px;
+  line-height: 1.35;
+}
+.matchedTime {
+  font-size: 13px;
+  color: var(--muted);
+}
+.matchedValues {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 12px 0;
+  padding: 14px;
+  background: #f0f7f5;
+  border-radius: 12px;
+  gap: 5px;
+}
+.matchedValues span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.matchedValues strong {
+  display: block;
+  font: 800 23px Manrope;
+  letter-spacing: -0.6px;
+  color: var(--ink);
+}
+.matchedValues span:first-child strong {
+  color: var(--green);
+}
+.pairs {
+  margin-top: 12px;
+}
+.pairs table {
+  min-width: 0;
+  font-size: 13px;
+}
+.pairs td,
+.pairs th {
+  padding: 9px 3px;
+}
+.pairs summary {
+  padding-bottom: 0;
+  font-size: 14px;
+}
+.region .details .small {
+  margin-top: 8px;
+  font-size: 13px;
+}
+@media (max-width: 520px) {
+  .matchedValues {
+    padding: 10px;
+  }
+  .matchedValues span {
+    font-size: 12px;
+  }
+  .matchedValues strong {
+    font-size: 20px;
+  }
+  .features span {
+    display: grid;
+  }
+  .features b {
+    margin: 0;
+  }
+  .pairs th,
+  .pairs td {
+    font-size: 11px;
+  }
+  .region .resulthead .tag {
+    font-size: 11px;
+  }
+  .stationHistory .between {
+    flex-wrap: wrap;
+  }
+}
 .loading {
   padding: 60px;
   text-align: center;
