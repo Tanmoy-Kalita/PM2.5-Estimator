@@ -35,9 +35,24 @@ The target is an hourly mean from a monitor. Model features use the correspondin
 | Ridge | 22.61 ± 10.45 | 32.45 ± 15.51 | 22.61 | 33.08 |
 | AirRecover boosting | 21.83 ± 11.92 | 32.71 ± 19.36 | 16.72 | 27.85 |
 
-All errors are in µg/m³. AirRecover had lower test MAE in eight of eleven cities. CAMS performed better in Chandigarh, Dehradun and Visakhapatnam. The pooled difference is descriptive. It does not establish universal superiority or street-level accuracy.
+All errors are in µg/m³. Each fold has equal weight and ± is the sample standard deviation. A percentage error would be unstable at near-zero concentrations. Classification scores would require a separate categorical target. AirRecover had lower test MAE in eight of eleven cities. CAMS performed better in Chandigarh, Dehradun and Visakhapatnam. The pooled difference is descriptive. It does not establish universal superiority or street-level accuracy.
 
 The estimated range uses the 90% finite-sample order statistic of validation absolute errors normalized by the prediction plus 15. It covered 96.9% of later observations. The range can be wide. On 2,684 hours above 60 µg/m³, MAE reached 28.95 and average signed error was −21.18. Individual measurements can also be suspect, including readings at the upper bound in Chennai. Robust loss reduces the influence of extremes but cannot certify observations. This model should not guide personal safety or regulatory action.
+
+## Release checks
+
+Checked on 1 January 2027 IST against [deployed revision 9da999f](https://github.com/Tanmoy-Kalita/PM2.5-Estimator/commit/9da999f099cfb154afb3aba77ec3c7b7a8c78400) following the [Pages build](https://github.com/Tanmoy-Kalita/PM2.5-Estimator/actions/runs/53052366086). The static site has no idle inference server. Lookup depends on the providers. A passing check means the feature behaved as expected in the tested cases.
+
+| Result | Check | Evidence |
+| --- | --- | --- |
+| Pass | Public build | All 14 files returned HTTP 200. Script, styles, fonts and JSON matched the release build. HTML and SVG compared with whitespace normalized. |
+| Pass | [Hourly browser flow](../tests/india_browser.py) | Chromium at 1360 and 390 pixels. Guwahati, Delhi, Bengaluru and Thiruvananthapuram returned matched monitor hours. A coordinate search near Leh returned a prediction without a listed monitor. No unexpected HTTP or console errors. |
+| Pass | Input separation | India-wide requests excluded PM2.5. Injecting a synthetic provider value left the result unchanged. Invalid coordinates and incomplete provider responses showed errors. |
+| Pass | Charts | Tested switching monitors, hourly curves, absolute error, table arithmetic, hover, touch emulation, arrow keys, previous and next buttons, yesterday’s profile and the study metrics. |
+| Pass | Private CSV | Checked multi-site selection, comparison to known values, insufficient history, local training and exported rows. The browser issued no network requests during file processing. |
+| Pass | [Daily regression checks](../tests/browser.py) | Repeated the manual, upload and Pune live tests on the same public build at both sizes. See the [earlier checklist](VALIDATION.md) for details. |
+| Pass | Tests and [inference consistency](../tests/live_parity.py) | 47 Python and 9 JavaScript tests passed. All 14,069 held-out predictions matched exactly between JavaScript and Python. All 282 sampled Docker responses matched. |
+| Limitation | Accuracy at peaks | A separate check of the raw readings at Pan Bazaar, Guwahati on 28 December 2026 from 22:00 to 23:00 IST found a mean of 124.38 µg/m³. The model predicted 53.20. The chart correctly showed an absolute error of 71.2 µg/m³. |
 
 ## Reproduce
 

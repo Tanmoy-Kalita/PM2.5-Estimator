@@ -13,7 +13,9 @@ data = json.loads((root / "frontend/public/india.json").read_bytes())
 def check(browser, width):
     (root / ".chat-context").mkdir(exist_ok=True)
     page = browser.new_page(
-        viewport=dict(width=width, height=885), accept_downloads=True
+        viewport=dict(width=width, height=885),
+        accept_downloads=True,
+        has_touch=width <= 500,
     )
     errors = []
     weather = []
@@ -90,6 +92,13 @@ def check(browser, width):
             page.get_by_label("Hourly profile").select_option("point")
             see("Yesterday’s predictions")
             expect(chart).to_have_attribute("aria-valuemax", "24")
+            if width <= 500:
+                chart.tap(position={"x": 1, "y": 35})
+                expect(chart).to_have_attribute("aria-valuenow", "1")
+                chart.press("ArrowRight")
+                expect(chart).to_have_attribute("aria-valuenow", "2")
+                chart.press("ArrowLeft")
+                expect(chart).to_have_attribute("aria-valuenow", "1")
             page.get_by_label("Hourly profile").select_option("station")
             page.locator(".pairs summary").click()
             matched = page.locator(".pairs tbody tr").all()

@@ -1,6 +1,6 @@
 # AirRecover · PM2.5 Estimator
 
-[Open the live estimator](https://tanmoy-kalita.github.io/PM2.5-Estimator/) · [Hourly study](research/HOURLY.md) · [Daily India study](research/INDIA.md) · [Pune study](research/STUDY.md) · [Pune metrics](research/results.json) · [Release checks](research/VALIDATION.md)
+[Open the live estimator](https://tanmoy-kalita.github.io/PM2.5-Estimator/) · [Hourly study](research/HOURLY.md) · [Daily India study](research/INDIA.md) · [Pune study](research/STUDY.md) · [Pune metrics](research/results.json) · [Release checks](research/HOURLY.md#release-checks)
 
 AirRecover predicts hourly PM2.5 across India, compares estimates with nearby monitors and fills missing daily station readings. Try **Live data → Anywhere in India** with a city or coordinates. For your own measurements, open **Upload CSV**. Your file stays on your device.
 
