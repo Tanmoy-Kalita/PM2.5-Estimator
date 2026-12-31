@@ -162,8 +162,8 @@ export default function IndiaLive({ hourly, monitors, onRecord }) {
             ))}
           </div>
           <small>
-            We also use hour and month in India. The model receives no PM₂.₅
-            value.
+            The regional model also uses local hour and month. The separate
+            station estimate can use PM₂.₅ reports from 4 to 16 days earlier.
           </small>
         </details>
       ) : (
@@ -176,7 +176,7 @@ export default function IndiaLive({ hourly, monitors, onRecord }) {
   );
 }
 
-function StationHistory({ row, model, onMatch }) {
+function StationHistory({ row, model, local, onMatch }) {
   const [index, setIndex] = useState(-1),
     [attempt, setAttempt] = useState(0),
     [check, setCheck] = useState(null),
@@ -199,7 +199,13 @@ function StationHistory({ row, model, onMatch }) {
         ? stations.slice(0, 3)
         : [stations[index]]) {
         try {
-          const result = await stationCheck(model, station, c.signal);
+          const result = await stationCheck(
+            model,
+            station,
+            c.signal,
+            local,
+            row.stamp,
+          );
           if (active && result) {
             setCheck(result);
             return;
@@ -222,12 +228,12 @@ function StationHistory({ row, model, onMatch }) {
       clearTimeout(timer);
       c.abort();
     };
-  }, [index, attempt, row, model]);
+  }, [index, attempt, row, model, local]);
   const latest = check?.pairs.at(-1);
   return (
     <div className="stationHistory">
       <div className="between">
-        <b>Check against a monitor</b>
+        <b>Nearby monitor</b>
         <small>OpenAQ archive</small>
       </div>
       {!stations.length ? (
@@ -285,6 +291,43 @@ function StationHistory({ row, model, onMatch }) {
                   </a>{" "}
                   · {fmt(check.station.km)} km away
                 </p>
+                {check.current ? (
+                  <div className="stationNow">
+                    <div className="between">
+                      <b>Station estimate · {row.time} IST</b>
+                      <strong>
+                        {fmt(check.current.estimate)} {unit}
+                      </strong>
+                    </div>
+                    <small>
+                      Range {fmt(check.current.lower)}–
+                      {fmt(check.current.upper)} {unit} · Uses{" "}
+                      {check.current.sources.length} earlier reports. Local
+                      spikes may still be missed.
+                    </small>
+                    <details className="sourceDates">
+                      <summary>How this estimate works</summary>
+                      <p>
+                        The model adjusts this monitor’s typical level for the
+                        time of day using regional conditions. It uses only
+                        reports available by the start of the hour.
+                      </p>
+                      <p>
+                        History used ·{" "}
+                        {check.current.sources.map(datestr).join(" · ")}
+                      </p>
+                    </details>
+                  </div>
+                ) : (
+                  <p className="small">
+                    Insufficient history or inputs for a current station
+                    estimate. The regional estimate is still available.
+                  </p>
+                )}
+                <div className="pastCheck">
+                  Earlier comparison ·{" "}
+                  {latest.sources.length ? "Station model" : "Regional model"}
+                </div>
                 <span className="matchedTime">
                   {datestr(check.date)} ·{" "}
                   {slotLabel(+latest.stamp.slice(11, 13))}
@@ -294,22 +337,44 @@ function StationHistory({ row, model, onMatch }) {
                     Predicted<strong>{fmt(latest.predicted)}</strong>
                   </span>
                   <span>
-                    Measured<strong>{fmt(latest.actual)}</strong>
+                    Reported<strong>{fmt(latest.actual)}</strong>
                   </span>
                   <span>
                     Abs. error<strong>{fmt(latest.error)}</strong>
                   </span>
                 </div>
                 <small>
-                  All values in {unit}. Station reports are delayed. We reran
-                  the same model at this monitor for the hour shown.
+                  All values in {unit}.{" "}
+                  {latest.sources.length > 0 && (
+                    <>
+                      The regional model alone predicted{" "}
+                      <b>{fmt(latest.regional)}</b>.{" "}
+                    </>
+                  )}
+                  This comparison uses delayed measurements at the same place
+                  and hour.
                 </small>
+                {check.quality && (
+                  <p className="ratioNote">
+                    <b>Check the source.</b> In {check.quality.near} of{" "}
+                    {check.quality.n} paired readings that day, PM₂.₅ was about{" "}
+                    {fmt(100 * check.quality.ratio, 1)}% of PM₁₀. The two values
+                    may be linked. Treat the comparison with caution.
+                  </p>
+                )}
                 <details className="pairs">
                   <summary>
                     {check.pairs.length} matched hours · MAE {fmt(check.mae, 2)}{" "}
                     {unit}
                   </summary>
                   <p>
+                    {latest.sources.length > 0 && (
+                      <>
+                        For the last hour above, the station model used reports
+                        from {latest.sources.map(datestr).join(", ")}.{" "}
+                      </>
+                    )}
+                    The regional model fills hours with insufficient history.
                     Each hourly mean includes at least three quarter-hour
                     readings. The times below mark the start of each hour in
                     India.
@@ -319,7 +384,7 @@ function StationHistory({ row, model, onMatch }) {
                       <tr>
                         <th>Hour</th>
                         <th>Predicted</th>
-                        <th>Measured</th>
+                        <th>Reported</th>
                         <th>Error</th>
                       </tr>
                     </thead>
@@ -353,7 +418,7 @@ export function RegionalResult({ row, hourly, onMatch }) {
         <div className="resulthead">
           <span>
             <Radio />
-            Hourly PM₂.₅ prediction
+            Regional PM₂.₅ prediction
           </span>
           <span className="tag">AirRecover ML</span>
         </div>
@@ -386,7 +451,12 @@ export function RegionalResult({ row, hourly, onMatch }) {
             {r.outside.map((k) => signals[k]).join(", ")}. Use caution.
           </p>
         )}
-        <StationHistory row={row} model={hourly.model} onMatch={onMatch} />
+        <StationHistory
+          row={row}
+          model={hourly.model}
+          local={hourly.station?.model}
+          onMatch={onMatch}
+        />
       </div>
     </div>
   );

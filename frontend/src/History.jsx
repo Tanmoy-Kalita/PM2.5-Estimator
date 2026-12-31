@@ -71,7 +71,7 @@ function Plot({ points, hourly, errors }) {
     row.label +
     ", predicted " +
     label(row.predicted) +
-    ", measured " +
+    ", reported " +
     label(row.actual) +
     ", absolute error " +
     label(row.error);
@@ -104,7 +104,7 @@ function Plot({ points, hourly, errors }) {
               {k === "predicted"
                 ? "Predicted"
                 : k === "actual"
-                  ? "Measured"
+                  ? "Reported"
                   : "Absolute error"}{" "}
               <b>{label(row[k])}</b>
             </span>
@@ -247,7 +247,9 @@ export function LiveHistory({ row, match }) {
     <Timeline
       key={station ? valid.station.site : "point"}
       points={points}
-      title={station ? "Prediction vs measurement" : "Yesterday’s predictions"}
+      title={
+        station ? "Prediction vs station report" : "Yesterday’s predictions"
+      }
       hourly
       subtitle={
         station
@@ -294,15 +296,13 @@ export function FileHistory({ series, study }) {
         series.reveal && finite(r.reference)
           ? Math.abs(r.result.estimate - r.reference)
           : null;
-      map
-        .get(key)
-        .push({
-          at: Date.parse(r.date) / 86400000,
-          label: datestr(r.date),
-          predicted: r.result.estimate,
-          actual: series.reveal ? r.reference : null,
-          error,
-        });
+      map.get(key).push({
+        at: Date.parse(r.date) / 86400000,
+        label: datestr(r.date),
+        predicted: r.result.estimate,
+        actual: series.reveal ? r.reference : null,
+        error,
+      });
     }
     for (const points of map.values()) points.sort((a, b) => a.at - b.at);
     return map;

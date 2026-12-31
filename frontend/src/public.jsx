@@ -1010,7 +1010,8 @@ function Report({ model }) {
               Direct CAMS PM₂.₅ is a benchmark only. On readings above 60 {unit}
               , the model’s MAE was {fmt(r.high.mae, 2)} {unit}.
             </p>
-            <h3>Unseen cities · hourly error</h3>
+            <StationStudy details={hourly.station.results} />
+            <h3>Regional model · hourly error in unseen cities</h3>
             <p>
               Lower MAE means a smaller average miss in {unit}. Performance
               varies by city and season.
@@ -1336,7 +1337,7 @@ function App() {
               <h2>How it works</h2>
               <p>
                 {regional
-                  ? "AirRecover predicts PM₂.₅ from seven atmospheric inputs on the CAMS grid, plus hour and month. Nearby station measurements are used only to check the model at the same location and hour."
+                  ? "AirRecover predicts PM₂.₅ from seven atmospheric inputs on the CAMS grid, plus hour and month. At a monitor with enough history, a second model adjusts its past pattern for current conditions. New readings are used for comparison once published."
                   : mode === 2
                     ? "Use the India model with daily PM₁₀, learn from your own station history, or use the four Pune station models. Original measurements stay in your export."
                     : "When a PM₂.₅ sensor goes offline, other instruments may still report. These presets use four Pune stations. Choose Live data for any Indian location or Upload CSV for your own station."}
@@ -1390,19 +1391,70 @@ function App() {
     </>
   );
 }
+function StationStudy({ details: r }) {
+  return (
+    <>
+      <h3>Does station history help?</h3>
+      <p>
+        In a separate test on {r.n.toLocaleString("en-IN")} hours at{" "}
+        {r.gains.all.cities} new cities, the model adjusted older station levels
+        using current regional conditions. Test dates ran from{" "}
+        {datestr(r.testStart)} to {datestr(r.testEnd)}. The regional estimate
+        filled {(r.n - r.eligible).toLocaleString("en-IN")} hours without enough
+        history.
+      </p>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Measured PM₂.₅ ({unit})</th>
+              <th>Hours</th>
+              <th>Regional MAE</th>
+              <th>With history MAE</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ["all", "All readings"],
+              ["ordinary", "Up to 60"],
+              ["high", "Above 60"],
+              ["severe", "Above 100"],
+            ].map(([k, v]) => (
+              <tr key={k}>
+                <td>{v}</td>
+                <td>{r.gains[k].n.toLocaleString("en-IN")}</td>
+                <td>{fmt(r.test.Regional[k].mae, 2)}</td>
+                <td>{fmt(r.test.Station[k].mae, 2)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        MAE fell in {r.gains.all.better} of {r.gains.all.cities} cities. On
+        hours above 100 {unit}, estimates were low by{" "}
+        {fmt(-r.test.Station.severe.bias, 1)} {unit} on average. These are
+        retrospective comparisons with delayed observations.
+      </p>
+      <a href={github + "/blob/main/research/PEAKS.md"}>
+        View station study and five-fold results ↗
+      </a>
+    </>
+  );
+}
 const root = createRoot(document.getElementById("root"));
 root.render(<p className="loading">Loading the models…</p>);
 Promise.all(
-  ["study", "india", "hourly", "monitors"].map((k) =>
+  ["study", "india", "hourly", "monitors", "station"].map((k) =>
     fetch("./" + k + ".json", { cache: "no-cache" }).then((r) => {
       if (!r.ok) throw Error();
       return r.json();
     }),
   ),
 )
-  .then(([s, india, live, stations]) => {
+  .then(([s, india, live, stations, station]) => {
     if (live.schema !== 1 || !live.model || !stations.stations) throw Error();
-    hourly = live;
+    hourly = { ...live, station };
     monitors = stations;
     if (!india.model || !india.results?.external) throw Error();
     national = india;

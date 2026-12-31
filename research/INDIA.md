@@ -7,7 +7,7 @@
 | User goal | Required data | What the application returns |
 | --- | --- | --- |
 | See current conditions | A city, town or coordinates | An [hourly model prediction](HOURLY.md) and yesterday's profile when complete |
-| Check a nearby station | A participating OpenAQ site within approximately 35 km | Archived hourly PM2.5 and model predictions matched by station and hour, with an interactive error chart |
+| Check a nearby station | A participating OpenAQ site within approximately 35 km | A [station estimate](PEAKS.md) if history qualifies, plus archived reports matched by station and hour with an interactive error chart |
 | Fill gaps at a new station | Date and daily measured PM10 | A daily cross-city estimate, empirical range and optional file comparison |
 | Train privately | A date, at least one sensor and 60 earlier days with measured PM2.5 per station | A local ridge estimate when previous predictions beat the station's expanding mean |
 | Reconstruct a studied Pune station | Station-specific daily inputs | The unchanged [Pune models](STUDY.md) |

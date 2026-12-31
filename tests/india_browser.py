@@ -76,7 +76,19 @@ def check(browser, width):
                 flush=True,
             )
         if name == "Guwahati":
-            see("Prediction vs measurement")
+            see("Prediction vs station report")
+            page.locator(".stationNow strong").wait_for()
+            page.locator(".sourceDates summary").click()
+            see("History used")
+            page.locator(".sourceDates summary").click()
+            if (
+                "28 Dec 2026" in page.locator(".matchedTime").inner_text()
+                and "Pan Bazaar" in page.locator(".stationName").inner_text()
+            ):
+                see("83 of 83")
+                see("112.9")
+                see("124.4")
+                see("53.2")
             snap("india")
             click("Absolute error")
             expect(page.locator(".legend .error")).to_be_visible()
@@ -113,6 +125,9 @@ def check(browser, width):
             expect(page.get_by_label("Evaluation model")).to_have_value("hourly")
             see("16.72")
             see("18.51")
+            see("34.33")
+            see("44.71")
+            see("18.04")
             snap("hourly")
             page.get_by_role("link", name="Estimator", exact=True).click()
             click("Refresh location")

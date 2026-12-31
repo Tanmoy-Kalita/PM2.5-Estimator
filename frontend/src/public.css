@@ -899,6 +899,44 @@ details table {
   margin: 12px 0 4px;
   line-height: 1.35;
 }
+.ratioNote {
+  background: #fff6e6;
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: #754500;
+  line-height: 1.5;
+  font-size: 13px;
+}
+.stationNow {
+  margin: 14px 0 16px;
+  border-left: 3px solid var(--green);
+  padding: 10px 12px;
+  background: #f0f7f5;
+  border-radius: 0 10px 10px 0;
+}
+.stationNow strong {
+  color: var(--green);
+  font-size: 18px;
+}
+.stationNow .between {
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 5px;
+}
+.sourceDates {
+  font-size: 13px;
+  margin: 7px 0 0;
+  color: var(--green);
+}
+.sourceDates p {
+  margin: 6px 0 0;
+  line-height: 1.5;
+}
+.pastCheck {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 13px 0 4px;
+}
 .matchedTime {
   font-size: 13px;
   color: var(--muted);

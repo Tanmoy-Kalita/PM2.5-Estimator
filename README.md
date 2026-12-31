@@ -1,16 +1,16 @@
 # AirRecover · PM2.5 Estimator
 
-[Open the live estimator](https://tanmoy-kalita.github.io/PM2.5-Estimator/) · [Hourly study](research/HOURLY.md) · [Daily India study](research/INDIA.md) · [Pune study](research/STUDY.md) · [Pune metrics](research/results.json) · [Release checks](research/HOURLY.md#release-checks)
+[Open the live estimator](https://tanmoy-kalita.github.io/PM2.5-Estimator/) · [Station history and peaks](research/PEAKS.md) · [Regional study](research/HOURLY.md) · [Daily India study](research/INDIA.md) · [Pune study](research/STUDY.md) · [Pune metrics](research/results.json) · [Release checks](research/HOURLY.md#release-checks)
 
 AirRecover predicts hourly PM2.5 across India, compares estimates with nearby monitors and fills missing daily station readings. Try **Live data → Anywhere in India** with a city or coordinates. For your own measurements, open **Upload CSV**. Your file stays on your device.
 
-[![AirRecover comparing hourly predictions with measured PM2.5 in Guwahati](docs/india.png)](https://tanmoy-kalita.github.io/PM2.5-Estimator/)
+[![AirRecover comparing hourly predictions with reported PM2.5 in Guwahati](docs/india.png)](https://tanmoy-kalita.github.io/PM2.5-Estimator/)
 
 ## Three ways to estimate
 
 - **Manual** — Choose Katraj Dairy, Pune University, Wakad or Mhada Colony. Enter the day and the other sensors’ daily averages. Clear an input to see what remains possible. The sensitivity chart changes one predictor at a time.
 - **Upload CSV** — Use measured PM10 at an Indian station, select one of four studied Pune stations, or learn from your own station history. PM2.5 is optional for the two pretrained methods. Private training needs 60 earlier complete labeled days per site, with separate predictions and error checks for each site. Switch between stations in the chart and check predictions against known readings. The export keeps the observations and adds estimates, ranges, model names, status and reasons. Files stay in the browser. No API key or sign-in is required.
-- **Live data** — Choose a city, town or coordinates in India. The browser predicts the current hour from seven atmospheric variables and local time. Provider PM2.5 is excluded from this request. Where a nearby monitor has reported, the app reruns the model for the same place and hour as each recorded measurement. Tap a point or use arrow keys to explore predictions, measurements and absolute errors. Switch to your location for yesterday's profile. For the four Pune models, fetch the last completed local day from [CAMS via Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) or request the latest qualifying station day from [OpenAQ](https://docs.openaq.org/aws/about). Look for the measurement date. OpenAQ archives daily files after roughly 72 hours. The app checks the last 14 days. A regional estimate uses modeled inputs. It is a separate route from the station observations.
+- **Live data** — Choose a city, town or coordinates in India. The browser predicts the current hour from seven atmospheric variables and local time. Provider PM2.5 is excluded from this request. When a nearby monitor has enough history, a second estimate uses its older reports together with regional inputs. The app compares earlier predictions and reports at the same place and hour. It warns about unusually fixed PM2.5 to PM10 ratios. Tap a point or use arrow keys to explore predictions, measurements and absolute errors. Switch to your location for yesterday's profile. For the four Pune models, fetch the last completed local day from [CAMS via Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) or request the latest qualifying station day from [OpenAQ](https://docs.openaq.org/aws/about). Look for the measurement date. OpenAQ archives daily files after roughly 72 hours. The app checks the last 14 days for a comparison and looks back an additional 16 days for earlier inputs. A regional estimate uses modeled inputs. It is a separate route from the station observations.
 
 Station gap filling reconstructs a finished day. The hourly model uses CAMS Global inputs at roughly 45 km resolution. Local pollution spikes can be missed. The current hour has no matching real-time observation in this archive. [CPCB concentration bands](https://airquality.cpcb.gov.in/ccr_docs/About_AQI.pdf) provide context for one pollutant. Official AQI requires other information.
 
@@ -26,7 +26,9 @@ Use one row per station and completed day in India. Concentrations are in µg/m�
 
 ## What the evidence supports
 
-The [hourly model](research/HOURLY.md) was tested on 14,069 later station-hours in 11 cities excluded from training. Results below are pooled across those hours, in µg/m³. The model reduced mean absolute error in eight of the eleven cities. On hours above 60 µg/m³, its MAE rose to 28.95.
+In a [separate test on 7,876 hours in 16 additional cities](research/PEAKS.md), using earlier station reports reduced mean absolute error from 21.56 to 18.04 µg/m³. Above 60 µg/m³, error fell from 44.71 to 34.33. Most of this gain came from local history. The model still underestimates large spikes. The regional result remains available for locations without monitors.
+
+The [regional hourly model](research/HOURLY.md) was tested on 14,069 later station-hours in 11 cities excluded from training. Results below are pooled across those hours, in µg/m³. The model reduced mean absolute error in eight of the eleven cities. On hours above 60 µg/m³, its MAE rose to 28.95.
 
 | Hourly method | Test MAE | Test RMSE |
 | --- | ---: | ---: |
@@ -62,7 +64,7 @@ For the full Python API and experimental model lab, run `docker compose up -d --
 
 ## Reproduce the study
 
-After the Pune setup below, follow the [daily India steps](research/INDIA.md#reproduce) and then the [hourly steps](research/HOURLY.md#reproduce).
+After the Pune setup below, follow the [daily India steps](research/INDIA.md#reproduce) then the [hourly steps](research/HOURLY.md#reproduce) and [station history study](research/PEAKS.md#reproduce).
 
 Use a clean Python 3.11 environment from the repository root. The training and browser-test dependencies are separate from the larger Docker environment. Downloading reads approximately 3,000 compressed station files once and caches them in `.chat-context/study`. Only the published model, example records and summary statistics are included in git.
 

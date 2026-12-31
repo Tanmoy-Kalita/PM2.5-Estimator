@@ -1,4 +1,6 @@
-# India hourly PM2.5 estimates
+# India regional hourly PM2.5 estimates
+
+This report evaluates the regional model. The [station history study](PEAKS.md) evaluates the additional estimate shown at participating monitors.
 
 [Try AirRecover](https://tanmoy-kalita.github.io/PM2.5-Estimator/) · [Fold and city metrics](hourly_results.json) · [Browser predictor](../frontend/src/hourly.js) · [Exported trees](../frontend/public/hourly.json)
 
@@ -12,7 +14,7 @@ AirRecover adds cyclic hour and month and evaluates 96 shallow gradient boosting
 
 The current hour has no verified monitor reading in this feed. The app looks for stations within 35 km in the [monitor directory](../frontend/public/monitors.json), tries the nearest three automatically and lets users select another. It considers the latest 14 completed days in the [OpenAQ archive](https://docs.openaq.org/aws/about), which typically arrives several days late. A location without a matching station can still receive an estimate.
 
-For a matching day, the browser takes station coordinates from the archive and reruns the same model for each overlapping hour, using CAMS inputs at those coordinates. It compares only equal timestamps. This is a retrospective reconstruction. It cannot establish what an earlier real-time model run would have returned before upstream revisions.
+For a matching day, the browser takes station coordinates from the archive and runs the regional model for each overlapping hour. Where earlier reports qualify, the current release also evaluates a [station model](PEAKS.md) at that hour and displays its estimate alongside the reported value. It compares only equal timestamps. This is a retrospective reconstruction. It cannot establish what an earlier real-time model run would have returned before upstream revisions.
 
 The chart shows measured and predicted values with breaks for missing hours. Select **Absolute error** to inspect the magnitude of each miss. Switch to **Your location** for yesterday's 24 model estimates if all inputs are complete. The CSV chart provides the same inspection controls, a station selector for multi-site data, and measured values after the user chooses to check accuracy.
 
@@ -40,6 +42,8 @@ All errors are in µg/m³. Each fold has equal weight and ± is the sample stand
 The estimated range uses the 90% finite-sample order statistic of validation absolute errors normalized by the prediction plus 15. It covered 96.9% of later observations. The range can be wide. On 2,684 hours above 60 µg/m³, MAE reached 28.95 and average signed error was −21.18. Individual measurements can also be suspect, including readings at the upper bound in Chennai. Robust loss reduces the influence of extremes but cannot certify observations. This model should not guide personal safety or regulatory action.
 
 ## Release checks
+
+These checks cover the original regional build. The newer station model has its own [tests and reproduction steps](PEAKS.md#reproduce).
 
 Checked on 1 January 2027 IST against [deployed revision 9da999f](https://github.com/Tanmoy-Kalita/PM2.5-Estimator/commit/9da999f099cfb154afb3aba77ec3c7b7a8c78400) following the [Pages build](https://github.com/Tanmoy-Kalita/PM2.5-Estimator/actions/runs/53052366086). The static site has no idle inference server. Lookup depends on the providers. A passing check means the feature behaved as expected in the tested cases.
 

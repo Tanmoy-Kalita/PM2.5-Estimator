@@ -1,0 +1,124 @@
+{
+  "example": {
+    "n": 83,
+    "near": 83,
+    "ratio": 0.5600098376783078,
+    "flag": true
+  },
+  "development": {
+    "flaggedDays": 114,
+    "flaggedHours": 2266,
+    "insufficientDays": 58,
+    "byCity": {
+      "Srinagar": 20,
+      "Lucknow": 5,
+      "Varanasi": 89
+    }
+  },
+  "test": {
+    "flaggedDays": 50,
+    "flaggedHours": 1005,
+    "insufficientDays": 27,
+    "byCity": {
+      "Jalandhar": 8,
+      "Amritsar": 5,
+      "Ludhiana": 18,
+      "Nashik": 2,
+      "Aurangabad": 17
+    }
+  },
+  "byDate": {
+    "Regional": {
+      "all": [
+        2.058763308709378,
+        5.203482396317135
+      ],
+      "high": [
+        6.920198828292666,
+        13.383242662197986
+      ],
+      "severe": [
+        5.519409149187643,
+        21.063741169836366
+      ]
+    },
+    "History": {
+      "all": [
+        -0.7025200079172491,
+        1.304957059037684
+      ],
+      "high": [
+        -2.005950670397762,
+        5.021673472794573
+      ],
+      "severe": [
+        -0.7033777672871366,
+        4.835197786896003
+      ]
+    }
+  },
+  "excludingDays": {
+    "all": {
+      "n": 6871,
+      "cities": 16,
+      "better": 13,
+      "maeReduction": 3.4630183537179775,
+      "interval": [
+        1.8782790621708854,
+        5.107864056240362
+      ]
+    },
+    "high": {
+      "n": 1790,
+      "cities": 15,
+      "better": 12,
+      "maeReduction": 10.076108245673257,
+      "interval": [
+        4.719986071028143,
+        14.43083480148752
+      ]
+    },
+    "severe": {
+      "n": 501,
+      "cities": 15,
+      "better": 11,
+      "maeReduction": 15.805954497922986,
+      "interval": [
+        5.5811218375703975,
+        24.995689603159697
+      ]
+    }
+  },
+  "excludingCities": {
+    "all": {
+      "n": 5271,
+      "cities": 11,
+      "better": 9,
+      "maeReduction": 2.9802868293659253,
+      "interval": [
+        1.2121796185673903,
+        4.8209614028324985
+      ]
+    },
+    "high": {
+      "n": 1171,
+      "cities": 10,
+      "better": 7,
+      "maeReduction": 9.343092616559897,
+      "interval": [
+        0.9605751270014915,
+        15.984758802288203
+      ]
+    },
+    "severe": {
+      "n": 379,
+      "cities": 10,
+      "better": 6,
+      "maeReduction": 15.433162182200613,
+      "interval": [
+        1.473282499413088,
+        27.56287567521542
+      ]
+    }
+  }
+}

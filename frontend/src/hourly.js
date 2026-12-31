@@ -1,3 +1,10 @@
+import {
+  ratioCheck,
+  corrected,
+  historyFeatures,
+  offsets,
+  earlier,
+} from "./station.js";
 import Papa from "papaparse";
 import { dayAgo, get, score, unit } from "./inference.js";
 
@@ -54,20 +61,19 @@ export function predictHour(model, stamp, x) {
     )
   )
     fail("Incomplete or invalid hourly inputs.");
+  return score(model, hourVector(stamp, x), "hourly");
+}
+export function hourVector(stamp, x) {
   const h = (Number(stamp.slice(11, 13)) * Math.PI) / 12,
     m = ((Number(stamp.slice(5, 7)) - 1) * Math.PI) / 6;
   const round = (n) => +n.toFixed(8);
-  return score(
-    model,
-    {
-      ...x,
-      hourSin: round(Math.sin(h)),
-      hourCos: round(Math.cos(h)),
-      monthSin: round(Math.sin(m)),
-      monthCos: round(Math.cos(m)),
-    },
-    "hourly",
-  );
+  return {
+    ...x,
+    hourSin: round(Math.sin(h)),
+    hourCos: round(Math.cos(h)),
+    monthSin: round(Math.sin(m)),
+    monthCos: round(Math.cos(m)),
+  };
 }
 
 async function forecasts(model, point, from, to, signal) {
@@ -217,58 +223,178 @@ export function compareHours(observations, outputs) {
   };
 }
 
-export async function stationCheck(model, station, signal) {
+async function listing(site, month, signal) {
+  const prefix =
+    "records/csv.gz/locationid=" +
+    site +
+    "/year=" +
+    month.slice(0, 4) +
+    "/month=" +
+    month.slice(5) +
+    "/";
+  const xml = await (
+    await get(archive + "?list-type=2&prefix=" + prefix, signal)
+  ).text();
+  const files = [];
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  if (doc.querySelector("parsererror")) fail("Invalid archive listing.");
+  for (const item of doc.querySelectorAll("Contents")) {
+    const path = item.querySelector("Key")?.textContent ?? "";
+    const published = item.querySelector("LastModified")?.textContent;
+    const code = path.slice(-15, -7);
+    if (
+      !/^\d{8}$/.test(code) ||
+      path !== prefix + "location-" + site + "-" + code + ".csv.gz"
+    )
+      continue;
+    const date =
+      code.slice(0, 4) + "-" + code.slice(4, 6) + "-" + code.slice(6);
+    if (date.slice(0, 7) === month) files.push([date, { path, published }]);
+  }
+  return files;
+}
+async function readDay(station, date, file, signal) {
+  const stream = (await get(archive + file.path, signal)).body.pipeThrough(
+    new DecompressionStream("gzip"),
+  );
+  const text = await new Response(stream).text();
+  const rows = Papa.parse(text.replace(/\r+\n/g, "\n"), {
+    header: true,
+    skipEmptyLines: true,
+  }).data;
+  const { point, observations } = observedHours(rows, station.site, date);
+  if (
+    !observations.length ||
+    Math.abs(point.lat - station.lat) > 0.03 ||
+    Math.abs(point.lon - station.lon) > 0.03
+  )
+    return null;
+  return {
+    point,
+    observations,
+    published: file.published,
+    site: station.site,
+    quality: ratioCheck(rows, station.site, date),
+  };
+}
+
+export function estimateAtStation(m, site, grid, history) {
+  if (!grid || !m) return null;
+  const context = historyFeatures(site, grid.stamp, grid.inputs, history);
+  return context
+    ? corrected(m, hourVector(grid.stamp, grid.inputs), context)
+    : null;
+}
+
+export async function stationCheck(
+  model,
+  station,
+  signal,
+  local,
+  stamp = istHour(),
+) {
   const { site } = station;
-  const months = new Set([dayAgo().slice(0, 7), dayAgo(14).slice(0, 7)]);
-  for (const month of months) {
-    const prefix =
-      "records/csv.gz/locationid=" +
-      site +
-      "/year=" +
-      month.slice(0, 4) +
-      "/month=" +
-      month.slice(5) +
-      "/";
-    const xml = await (
-      await get(archive + "?list-type=2&prefix=" + prefix, signal)
-    ).text();
-    const files = [
-      ...new DOMParser()
-        .parseFromString(xml, "application/xml")
-        .querySelectorAll("Key"),
-    ]
-      .map((k) => k.textContent)
-      .sort()
-      .reverse();
-    for (const path of files) {
-      const code = path.slice(-15, -7);
-      if (
-        !/^\d{8}$/.test(code) ||
-        path !== prefix + "location-" + site + "-" + code + ".csv.gz"
+  const today = stamp.slice(0, 10);
+  const months = [
+    ...new Set([1, 14, 16, 30].map((n) => earlier(today, n).slice(0, 7))),
+  ];
+  const files = new Map(
+    (
+      await Promise.all(
+        months.map(async (month) => {
+          try {
+            return await listing(site, month, signal);
+          } catch (e) {
+            if (signal.aborted || month === months[0]) throw e;
+            return [];
+          }
+        }),
       )
-        continue;
-      const date =
-        code.slice(0, 4) + "-" + code.slice(4, 6) + "-" + code.slice(6);
-      if (date < dayAgo(14) || date > dayAgo()) continue;
-      const stream = (await get(archive + path, signal)).body.pipeThrough(
-        new DecompressionStream("gzip"),
+    ).flat(),
+  );
+  const cache = new Map();
+  const read = (date) => {
+    if (!cache.has(date) && files.has(date))
+      cache.set(date, readDay(station, date, files.get(date), signal));
+    return cache.get(date);
+  };
+  const dates = [...files.keys()]
+    .filter((d) => d >= earlier(today, 14) && d < today)
+    .sort()
+    .reverse();
+  for (const date of dates) {
+    const measured = await read(date);
+    if (!measured) continue;
+    const { observations, point } = measured;
+    // The target for the comparison hour is held out of its predictors.
+    const needed = [
+      ...new Set(
+        [date, today].flatMap((d) => offsets.map((n) => earlier(d, n))),
+      ),
+    ];
+    const grid = await forecasts(
+      model,
+      point,
+      earlier(date, 16),
+      today,
+      signal,
+    );
+    const history = new Map();
+    if (local)
+      await Promise.all(
+        needed.map(async (d) => {
+          try {
+            const file = await read(d);
+            if (
+              !file ||
+              Math.abs(file.point.lat - point.lat) > 0.001 ||
+              Math.abs(file.point.lon - point.lon) > 0.001
+            )
+              return;
+            const rows = file.observations.flatMap((r) => {
+              const inputs = grid.get(r.stamp)?.inputs;
+              return inputs
+                ? [
+                    {
+                      stamp: r.stamp,
+                      actual: r.actual,
+                      pm10: inputs.pm10,
+                      co: inputs.carbon_monoxide,
+                    },
+                  ]
+                : [];
+            });
+            history.set(d, { site, published: file.published, rows });
+          } catch (e) {
+            if (signal.aborted) throw e;
+          }
+        }),
       );
-      const text = await new Response(stream).text();
-      const rows = Papa.parse(text.replace(/\r+\n/g, "\n"), {
-        header: true,
-        skipEmptyLines: true,
-      }).data;
-      const { observations, point } = observedHours(rows, site, date);
-      if (
-        !observations.length ||
-        Math.abs(point.lat - station.lat) > 0.03 ||
-        Math.abs(point.lon - station.lon) > 0.03
-      )
-        continue;
-      // Re-run the identical predictor at the monitor and archived hour, not at the searched point.
-      const historical = await forecasts(model, point, date, date, signal);
-      const result = compareHours(observations, historical);
-      if (result) return { ...result, date, station, point };
+    const output = new Map();
+    // Run before comparing to any measured values for this date.
+    for (const [time, base] of grid) {
+      if (!time.startsWith(date + "T")) continue;
+      const prediction = estimateAtStation(local, site, base, history);
+      output.set(time, { result: prediction ?? base.result });
+    }
+    const result = compareHours(observations, output);
+    if (result) {
+      const current = estimateAtStation(local, site, grid.get(stamp), history);
+      const pairs = result.pairs.map((p) => ({
+        ...p,
+        regional: grid.get(p.stamp).result.estimate,
+        sources: output.get(p.stamp).result.sources ?? [],
+      }));
+      return {
+        ...result,
+        pairs,
+        date,
+        station,
+        point,
+        current,
+        stamp,
+        quality: measured.quality,
+      };
     }
   }
   return null;
