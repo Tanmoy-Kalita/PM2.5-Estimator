@@ -22,7 +22,7 @@ from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from typing import Literal
 from pydantic import ConfigDict
-from src.estimate import bundle, estimate
+from src.estimate import bundle, estimate, india_artifact
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -99,9 +99,14 @@ def store_dataset(df, name, source, live=None):
     # Broad daily guardrails for the local training lab. Check before reducing
     # large finite values that could overflow summary statistics or model fits.
     bounds = {
-        TARGET: (0, 1000), "NO2": (0, 2000), "SO2": (0, 5000),
-        "CO": (0, 100000), "O3": (0, 600), "RelativeHumidity": (0, 100),
-        "temperature_2m": (-100, 70), "WindSpeed": (0, 400),
+        TARGET: (0, 1000),
+        "NO2": (0, 2000),
+        "SO2": (0, 5000),
+        "CO": (0, 100000),
+        "O3": (0, 600),
+        "RelativeHumidity": (0, 100),
+        "temperature_2m": (-100, 70),
+        "WindSpeed": (0, 400),
         "aerosol_optical_depth": (0, 10),
     }
     for key, (lo, hi) in bounds.items():
@@ -180,7 +185,7 @@ class Prediction(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", allow_inf_nan=False)
     site: str
     date: str
-    source: Literal["station", "grid"] = "station"
+    source: Literal["station", "grid", "india"] = "station"
     inputs: dict[str, float]
 
 
@@ -196,7 +201,11 @@ def predict(body: Prediction):
 @app.get("/api/health")
 def health():
     try:
-        return {"status": "ok", "study": bundle()["sha256"]}
+        return {
+            "status": "ok",
+            "study": bundle()["sha256"],
+            "india": india_artifact()["results"]["sha256"],
+        }
     except (OSError, KeyError, ValueError) as exc:
         raise HTTPException(
             503, detail="Build the frontend to install the model."

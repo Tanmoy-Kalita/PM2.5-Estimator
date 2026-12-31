@@ -49,6 +49,9 @@ import {
   parseCsv,
 } from "./inference";
 import Landscape from "./Landscape";
+import IndiaLive, { RegionalChart, RegionalResult } from "./IndiaLive";
+import { additional, localColumns, otherBatch, transfer } from "./india";
+let national;
 import "./public.css";
 const github = "https://github.com/Tanmoy-Kalita/PM2.5-Estimator";
 const labels = ["Typical", "Low", "Elevated", "Peak"];
@@ -58,6 +61,7 @@ const names = {
   particle: "PM₁₀ only",
   gas: "Without PM₁₀",
   grid: "Regional model",
+  india: "India · PM₁₀ transfer",
 };
 const mass = "µg/m³";
 let study;
@@ -288,6 +292,9 @@ function Live({ onRecord }) {
   );
 }
 function Csv({ onRecord }) {
+  const [route, setRoute] = useState("india");
+  const [explicit, setExplicit] = useState(false);
+  const local = route === "local";
   const [file, setFile] = useState(null),
     [site, setSite] = useState(study.samples[0].site),
     [rows, setRows] = useState(null),
@@ -320,15 +327,50 @@ function Csv({ onRecord }) {
       if (!f.name.toLowerCase().endsWith(".csv"))
         throw Error("Choose a .csv file.");
       if (f.size > 10 * 1024 * 1024) throw Error("File exceeds 10 MB.");
-      const parsed = parseCsv(await f.text());
-      if (token.current === n) setFile({ ...parsed, name: f.name });
+      const parsed = localColumns(parseCsv(await f.text()));
+      if (token.current !== n) return;
+      if (!explicit) {
+        const supported = Object.entries(study.stations)
+          .flat()
+          .map((s) => s.toLowerCase());
+        const pune =
+          parsed.map.site >= 0 &&
+          parsed.rows.every((r) =>
+            supported.includes(r[parsed.map.site].trim().toLowerCase()),
+          );
+        setRoute(
+          pune
+            ? "pune"
+            : parsed.map.pm10 < 0 && parsed.map.pm25 >= 0
+              ? "local"
+              : "india",
+        );
+      }
+      setFile({ ...parsed, name: f.name });
     } catch (e) {
       if (token.current === n) setError(e.message);
     } finally {
       if (token.current === n) setBusy(false);
     }
   }
-  const template = () =>
+  function template() {
+    if (local) {
+      // Generated only as a workflow demonstration. Never used in study results.
+      const rows = Array.from({ length: 80 }, (_, i) => {
+        const pm10 = 30 + ((i * 31) % 140);
+        return [
+          "Example station",
+          dayAgo(80 - i),
+          pm10,
+          i >= 76 ? "" : Number((pm10 * 0.45 + Math.sin(i) * 4).toFixed(2)),
+        ];
+      });
+      download("synthetic-history.csv", [
+        ["station", "date", "pm10", "pm25"],
+        ...rows,
+      ]);
+      return;
+    }
     download("pune-example.csv", [
       [
         "station",
@@ -346,14 +388,35 @@ function Csv({ onRecord }) {
         i === 1 ? "" : s.pm25,
       ]),
     ]);
+  }
   function run() {
     reset();
     try {
-      const result = batch(study, file, site);
+      const map = Object.fromEntries(
+        Object.entries(file.map)
+          .filter(([k]) => local || !Object.hasOwn(additional, k))
+          .map(([k, i]) => [
+            k,
+            route === "india" && study.keys.slice(1).includes(k) ? -1 : i,
+          ]),
+      );
+      const mapped = { ...file, map };
+      const result =
+        route === "pune"
+          ? batch(study, mapped, site)
+          : otherBatch(study, national, mapped, local);
       setRows(result);
-      const first = result.find((r) => !r.error);
+      const first =
+        (route !== "pune" &&
+          result.find((r) => !r.error && r.reference == null)) ||
+        result.find((r) => !r.error);
       if (first) onRecord(first);
-      else setError("No rows could be estimated. See the reasons below.");
+      else
+        setError(
+          local
+            ? "No estimates yet. Use 60 earlier labeled days per station, or switch to India with PM₁₀. See row details."
+            : "No rows could be estimated. See the reasons below.",
+        );
     } catch (e) {
       setError(e.message);
     }
@@ -378,8 +441,8 @@ function Csv({ onRecord }) {
           ? ["", "", "", "", "skipped", error]
           : [
               fmt(r.estimate, 3),
-              fmt(r.lower, 3),
-              fmt(r.upper, 3),
+              r.lower == null ? "" : fmt(r.lower, 3),
+              r.upper == null ? "" : fmt(r.upper, 3),
               r.model,
               reference == null ? "estimated" : "compared",
               note,
@@ -421,47 +484,89 @@ function Csv({ onRecord }) {
       </button>
       <button className="text" onClick={template}>
         <ArrowDownToLine />
-        Download example CSV
+        {local ? "Download synthetic training example" : "Download example CSV"}
       </button>
+      <label className="route">
+        Estimation method
+        <select
+          value={route}
+          onChange={(e) => {
+            reset();
+            setExplicit(true);
+            setRoute(e.target.value);
+          }}
+        >
+          <option value="india">India · daily PM₁₀</option>
+          <option value="local">Learn from my station history</option>
+          <option value="pune">Pune · four studied stations</option>
+        </select>
+      </label>
       <p>
-        Use daily means for a supported station. Include a date (YYYY-MM-DD) and
-        PM₁₀, or ozone, humidity and temperature. PM₂.₅ is optional and hidden
-        during prediction.
+        {route === "india"
+          ? "Use any Indian station with daily PM₁₀ in µg/m³. Include PM₂.₅ to check accuracy."
+          : local
+            ? "Include PM₂.₅ for at least 60 earlier days and one or more measured inputs. Leave PM₂.₅ blank on days to fill. Unmap predictors with missing values."
+            : "For Pune, supply PM₁₀ or ozone, humidity and temperature. PM₂.₅ is optional."}{" "}
+        Use YYYY-MM-DD dates and one row per station per day.{" "}
+        {local ? "Add a station column for multiple sites." : ""}
       </p>
+      {local && (
+        <details>
+          <summary>How local training works</summary>
+          <p>
+            For each date, ridge regression uses earlier labeled days from the
+            same station. We only release estimates when past predictions beat
+            the historical mean. Your file stays on this device. Use independent
+            sensor measurements, never AQI or values derived from PM₂.₅.
+          </p>
+        </details>
+      )}
       {file && (
         <>
           <div className="formgrid mappings">
-            {Object.entries(file.map).map(([k, i]) => (
-              <label key={k}>
-                {k === "site"
-                  ? "Station"
-                  : k === "date"
-                    ? "Date"
-                    : k === "pm25"
-                      ? "Measured PM₂.₅ · µg/m³"
-                      : fields[k].slice(0, 2).join(" · ")}
-                <select
-                  value={i}
-                  onChange={(e) => {
-                    reset();
-                    setFile({
-                      ...file,
-                      map: { ...file.map, [k]: +e.target.value },
-                    });
-                  }}
-                >
-                  <option value={-1}>
-                    {k === "site" ? "Choose one below" : "Unmapped"}
-                  </option>
-                  {file.header.map((h, j) => (
-                    <option key={j} value={j}>
-                      {h}
+            {Object.entries(file.map)
+              .filter(
+                ([k]) =>
+                  local ||
+                  (route === "india"
+                    ? ["date", "site", "pm10", "pm25"].includes(k)
+                    : !Object.hasOwn(additional, k)),
+              )
+              .map(([k, i]) => (
+                <label key={k}>
+                  {k === "site"
+                    ? "Station"
+                    : k === "date"
+                      ? "Date"
+                      : k === "pm25"
+                        ? "Measured PM₂.₅ · µg/m³"
+                        : (fields[k] || additional[k]).slice(0, 2).join(" · ")}
+                  <select
+                    value={i}
+                    onChange={(e) => {
+                      reset();
+                      setFile({
+                        ...file,
+                        map: { ...file.map, [k]: +e.target.value },
+                      });
+                    }}
+                  >
+                    <option value={-1}>
+                      {k === "site"
+                        ? route === "pune"
+                          ? "Choose one below"
+                          : "Single station"
+                        : "Unmapped"}
                     </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-            {file.map.site < 0 && (
+                    {file.header.map((h, j) => (
+                      <option key={j} value={j}>
+                        {h}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            {route === "pune" && file.map.site < 0 && (
               <Station
                 value={site}
                 onChange={(s) => {
@@ -482,7 +587,8 @@ function Csv({ onRecord }) {
         <>
           <p>
             <b>
-              {valid.length} estimated · {rows.length - valid.length} skipped
+              {valid.length} estimated · {rows.length - valid.length}{" "}
+              {local ? "without estimates" : "skipped"}
             </b>
           </p>
           {!!refs.length && (
@@ -490,7 +596,9 @@ function Csv({ onRecord }) {
               {reveal ? <EyeOff /> : <Eye />}
               {reveal
                 ? "Hide accuracy"
-                : "Check against " + refs.length + " known readings"}
+                : "Check against " +
+                  refs.length +
+                  (refs.length === 1 ? " known reading" : " known readings")}
             </button>
           )}
           {reveal && (
@@ -506,8 +614,10 @@ function Csv({ onRecord }) {
                 )}{" "}
                 {mass}
               </b>
-              . This personal check may overlap with training data before
-              September 2026.
+              .{" "}
+              {local
+                ? "Each comparison uses earlier observations only."
+                : "Dates before September 2026 may overlap model training."}
             </p>
           )}
           <table>
@@ -519,27 +629,36 @@ function Csv({ onRecord }) {
               </tr>
             </thead>
             <tbody>
-              {rows.slice(page * 6, page * 6 + 6).map((r) => (
-                <tr key={r.i}>
-                  <td>{r.i + 2}</td>
-                  <td>
-                    {r.error || (
-                      <button
-                        className="text"
-                        onClick={() => {
-                          onRecord(r);
-                          document
-                            .querySelector(".result")
-                            ?.scrollIntoView({ block: "nearest" });
-                        }}
-                      >
-                        {fmt(r.result.estimate)} · {r.note || datestr(r.date)}
-                      </button>
-                    )}
-                  </td>
-                  {reveal && <td>{r.reference ?? "—"}</td>}
-                </tr>
-              ))}
+              {(local
+                ? [
+                    ...valid.filter((r) => r.reference == null),
+                    ...refs,
+                    ...rows.filter((r) => r.error),
+                  ]
+                : rows
+              )
+                .slice(page * 6, page * 6 + 6)
+                .map((r) => (
+                  <tr key={r.i}>
+                    <td>{r.i + 2}</td>
+                    <td>
+                      {r.error || (
+                        <button
+                          className="text"
+                          onClick={() => {
+                            onRecord(r);
+                            document
+                              .querySelector(".result")
+                              ?.scrollIntoView({ block: "nearest" });
+                          }}
+                        >
+                          {fmt(r.result.estimate)} · {r.note || datestr(r.date)}
+                        </button>
+                      )}
+                    </td>
+                    {reveal && <td>{r.reference ?? "—"}</td>}
+                  </tr>
+                ))}
             </tbody>
           </table>
           {rows.length > 6 && (
@@ -572,7 +691,7 @@ const impacts = [
   "Prolonged exposure may cause respiratory illness.",
   "Even healthy people may experience respiratory effects.",
 ];
-function Result({ row }) {
+function Result({ row, regional }) {
   const [show, setShow] = useState(false);
   const r = row?.result,
     level = r ? band(r.estimate) : 0;
@@ -582,11 +701,17 @@ function Result({ row }) {
       <div className="result empty">
         <Landscape level={0} />
         <Wind />
-        <h2>Daily PM2.5 estimate</h2>
-        <p>Results appear here once the required readings are available.</p>
+        <h2>{regional ? "Regional PM2.5" : "Daily PM2.5 estimate"}</h2>
+        <p>
+          {regional
+            ? "Choose a place to see current conditions and yesterday’s mean."
+            : "Results appear here once the required readings are available."}
+        </p>
       </div>
     );
   const studyResult = study.results[r.model];
+  const transferModel = r.model === "india";
+  const personal = r.model === "local";
   return (
     <div className={"result band" + level}>
       <div className="view">
@@ -606,7 +731,8 @@ function Result({ row }) {
         </div>
         <div className="location">
           <MapPin />
-          {study.stations[row.site]} · {datestr(row.date)}
+          {studyResult ? study.stations[row.site] : row.site} ·{" "}
+          {datestr(row.date)}
         </div>
       </div>
       <div className="details">
@@ -640,7 +766,7 @@ function Result({ row }) {
             CPCB guide ↗
           </a>
         </p>
-        {!studyResult.bySite[row.site] && (
+        {studyResult && !studyResult.bySite[row.site] && (
           <Alert>
             No test rows for this station with this input set. Results below are
             pooled across other stations.
@@ -649,21 +775,50 @@ function Result({ row }) {
         {r.outside.length > 0 && (
           <Alert>
             Outside training range:{" "}
-            {r.outside.map((k) => fields[k][0]).join(", ")}. Treat this estimate
-            cautiously.
+            {r.outside.map((k) => (fields[k] || additional[k])[0]).join(", ")}.
+            Treat this estimate cautiously.
           </Alert>
         )}
-        <div className="interval">
-          <span>Estimated range</span>
-          <b>
-            {fmt(r.lower)} – {fmt(r.upper)} {unit}
-          </b>
-        </div>
-        <p className="small">
-          On {studyResult.interval.n} station-days, these ranges covered{" "}
-          {fmt(studyResult.interval.coverage * 100)}% of readings. The model can
-          underestimate pollution spikes.
-        </p>
+        {personal ? (
+          <>
+            <div className="interval">
+              <span>Local ridge regression</span>
+              <b>{r.n} earlier days</b>
+            </div>
+            <p className="small">
+              Over {r.n - 30} prior checks, MAE was {fmt(r.mae, 2)} {unit}{" "}
+              versus {fmt(r.baseline, 2)} for the historical mean. Accuracy may
+              change over time. No calibrated interval is available.
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="interval">
+              <span>Estimated range</span>
+              <b>
+                {fmt(r.lower)} – {fmt(r.upper)} {unit}
+              </b>
+            </div>
+            {transferModel ? (
+              <p className="small">
+                India PM₁₀ model · Across {national.results.external.n}{" "}
+                observations in{" "}
+                {Object.keys(national.results.external.byCity).length}{" "}
+                additional cities, MAE was{" "}
+                {fmt(national.results.external.mae, 2)} {unit} and intervals
+                covered {fmt(national.results.external.coverage * 100)}%. Your
+                station may differ. On days above 60 {unit}, MAE rose to{" "}
+                {fmt(national.results.external.high.mae, 2)} {unit}.
+              </p>
+            ) : (
+              <p className="small">
+                On {studyResult.interval.n} station-days, these ranges covered{" "}
+                {fmt(studyResult.interval.coverage * 100)}% of readings. The
+                model can underestimate pollution spikes.
+              </p>
+            )}
+          </>
+        )}
         {known && (
           <button className="reveal" onClick={() => setShow(!show)}>
             {show ? <EyeOff /> : <Eye />}
@@ -686,7 +841,7 @@ function Result({ row }) {
             {row.source === "archive"
               ? "No usable PM₂.₅ observation"
               : "Model estimate"}{" "}
-            · {modes[r.model]}
+            · {modes[r.model] || (personal ? "Local ridge" : "India PM₁₀")}
           </div>
         )}
       </div>
@@ -696,7 +851,8 @@ function Result({ row }) {
 function Sensitivity({ row }) {
   const [pct, setPct] = useState(20);
   const r = row.result;
-  const items = study.models[r.model].required.map((k) => {
+  const model = r.model === "india" ? national.model : study.models[r.model];
+  const items = model.required.map((k) => {
     const start = +row.inputs[k],
       range = study.limits[k];
     const next = Math.min(
@@ -706,13 +862,15 @@ function Sensitivity({ row }) {
     return {
       k,
       delta:
-        estimate(
-          study,
-          row.site,
-          row.date,
-          { ...row.inputs, [k]: next },
-          r.model === "grid" ? "grid" : "station",
-        ).estimate - r.estimate,
+        r.model === "india"
+          ? transfer(national, row.date, next).estimate - r.estimate
+          : estimate(
+              study,
+              row.site,
+              row.date,
+              { ...row.inputs, [k]: next },
+              r.model === "grid" ? "grid" : "station",
+            ).estimate - r.estimate,
       next,
     };
   });
@@ -761,14 +919,14 @@ function Sensitivity({ row }) {
         </div>
       ))}
       <small>
-        {modes[r.model]} · {study.models[r.model].name} model
+        {modes[r.model] || "India · PM₁₀"} · {model.name} model
       </small>
     </section>
   );
 }
 function Report({ model }) {
   const [key, setKey] = useState(model);
-  const r = study.results[key],
+  const r = key === "india" ? national.results : study.results[key],
     m = r.stats[r.chosen],
     a = study.outages;
   const cv = (x) => x.map((n) => fmt(n, 2)).join(" ± ");
@@ -789,7 +947,11 @@ function Report({ model }) {
             ))}
           </select>
         </div>
-        <p>Five expanding time folds · mean ± standard deviation · {unit}</p>
+        <p>
+          Five expanding time folds
+          {key === "india" ? " with unseen cities" : ""} · mean ± standard
+          deviation · {unit}
+        </p>
         <div className="summarygrid">
           <span>
             Mean absolute error<strong>{cv(m.mae)}</strong>
@@ -822,82 +984,132 @@ function Report({ model }) {
             </tbody>
           </table>
         </div>
-        <p>
-          We chose between ridge regression and compact boosting by validation
-          MAE. The highlighted model used {m.train.n.toLocaleString("en-IN")}{" "}
-          training rows. The later test used {m.test.n} rows from 1 Sep to 20
-          Dec 2026. On {r.high.n} days above 60 {unit}, MAE rose to{" "}
-          {fmt(r.high.mae, 2)}.
-        </p>
-        <h3>When other sensors fail</h3>
-        <p>
-          Of {a.gaps} missing or incomplete station-days in the test period,
-          only {a.patterns.full} retained all four inputs. Partial readings
-          supported {a.patterns.gas + a.patterns.particle} more. The other{" "}
-          {a.patterns.none} required a separate source. The regional model uses
-          CAMS inputs from Open-Meteo.
-        </p>
-        <p>
-          On the same {a.replay.n} known station-days, MAE was{" "}
-          {fmt(a.matched.full.mae, 2)} with complete inputs and{" "}
-          {fmt(a.replay.mae, 2)} when we simulated gaps using observed
-          missing-input patterns. True gaps have no answer to score.
-        </p>
-        <details>
-          <summary>1, 3 and 7-day simulated outages</summary>
-          <table>
-            <thead>
-              <tr>
-                <th>Days</th>
-                <th>Rows</th>
-                <th>Model MAE</th>
-                <th>Prior day*</th>
-                <th>Peers</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(a.blocks).map(([k, z]) => (
-                <tr key={k}>
-                  <td>
-                    {k} {k === "1" ? "day" : "days"}
-                  </td>
-                  <td data-name="Rows">{z.adaptive.n}</td>
-                  <td data-name="Model MAE">{fmt(z.adaptive.mae, 2)}</td>
-                  <td data-name="Prior reading">{fmt(z.persistence.mae, 2)}</td>
-                  <td data-name="Peer median">{fmt(z.peer.mae, 2)}</td>
+        {key === "india" ? (
+          <>
+            <p>
+              We compared ridge and boosting by validation MAE using measured
+              PM₁₀ and calendar month. {r.train.n} training days came from{" "}
+              {r.cities.length} cities. The first test used {m.test.n} days in
+              five other cities. The ratio baseline had slightly lower
+              validation MAE.
+            </p>
+            <h3>Additional cities held out of training</h3>
+            <p>
+              After reviewing the data quality rule, the frozen model was
+              checked on {r.external.n} days in{" "}
+              {Object.keys(r.external.byCity).length} more cities. MAE was{" "}
+              {fmt(r.external.mae, 2)} and RMSE was {fmt(r.external.rmse, 2)}{" "}
+              {unit}. These results apply to the daily PM₁₀ model. Current
+              regional values come directly from CAMS.
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>City</th>
+                  <th>Days</th>
+                  <th>MAE</th>
+                  <th>RMSE</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <p>
-            *Last observation before each outage. Only complete blocks with
-            comparable readings qualify, so the dates differ by length.
-          </p>
-        </details>
-        <details>
-          <summary>Study scope and reproducibility</summary>
-          <p>
-            Four Pune-area sites, {study.labels.toLocaleString("en-IN")} usable
-            daily PM₂.₅ labels, March 2025 to December 2026. Daily means require
-            at least 18 covered hours. All stations on a date stay in the same
-            fold. Model fitting uses earlier dates only. Error ranges use past
-            validation residuals and can miss more often as conditions change.
-          </p>
-          <p>
-            Local station data and regional atmospheric model data are different
-            inputs. Results do not establish accuracy outside these stations.
-            This is an experimental reconstruction, not an official AQI or a
-            current health alert.
-          </p>
-          <a href={github + "/blob/main/research/STUDY.md"}>
-            Read the research report ↗
-          </a>
-        </details>
+              </thead>
+              <tbody>
+                {Object.entries(r.external.byCity).map(([city, v]) => (
+                  <tr key={city}>
+                    <td>{city}</td>
+                    <td>{v.n}</td>
+                    <td>{fmt(v.mae, 2)}</td>
+                    <td>{fmt(v.rmse, 2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <a href={github + "/blob/main/research/INDIA.md"}>
+              Read the India study ↗
+            </a>
+          </>
+        ) : (
+          <>
+            <p>
+              We chose between ridge regression and compact boosting by
+              validation MAE. The highlighted model used{" "}
+              {m.train.n.toLocaleString("en-IN")} training rows. The later test
+              used {m.test.n} rows from 1 Sep to 20 Dec 2026. On {r.high.n} days
+              above 60 {unit}, MAE rose to {fmt(r.high.mae, 2)}.
+            </p>
+            <h3>When other sensors fail</h3>
+            <p>
+              Of {a.gaps} missing or incomplete station-days in the test period,
+              only {a.patterns.full} retained all four inputs. Partial readings
+              supported {a.patterns.gas + a.patterns.particle} more. The other{" "}
+              {a.patterns.none} required a separate source. The regional model
+              uses CAMS inputs from Open-Meteo.
+            </p>
+            <p>
+              On the same {a.replay.n} known station-days, MAE was{" "}
+              {fmt(a.matched.full.mae, 2)} with complete inputs and{" "}
+              {fmt(a.replay.mae, 2)} when we simulated gaps using observed
+              missing-input patterns. True gaps have no answer to score.
+            </p>
+            <details>
+              <summary>1, 3 and 7-day simulated outages</summary>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Days</th>
+                    <th>Rows</th>
+                    <th>Model MAE</th>
+                    <th>Prior day*</th>
+                    <th>Peers</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(a.blocks).map(([k, z]) => (
+                    <tr key={k}>
+                      <td>
+                        {k} {k === "1" ? "day" : "days"}
+                      </td>
+                      <td data-name="Rows">{z.adaptive.n}</td>
+                      <td data-name="Model MAE">{fmt(z.adaptive.mae, 2)}</td>
+                      <td data-name="Prior reading">
+                        {fmt(z.persistence.mae, 2)}
+                      </td>
+                      <td data-name="Peer median">{fmt(z.peer.mae, 2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p>
+                *Last observation before each outage. Only complete blocks with
+                comparable readings qualify, so the dates differ by length.
+              </p>
+            </details>
+            <details>
+              <summary>Study scope and reproducibility</summary>
+              <p>
+                Four Pune-area sites, {study.labels.toLocaleString("en-IN")}{" "}
+                usable daily PM₂.₅ labels, March 2025 to December 2026. Daily
+                means require at least 18 covered hours. All stations on a date
+                stay in the same fold. Model fitting uses earlier dates only.
+                Error ranges use past validation residuals and can miss more
+                often as conditions change.
+              </p>
+              <p>
+                Local station data and regional atmospheric model data are
+                different inputs. Results do not establish accuracy outside
+                these stations. This is an experimental reconstruction, not an
+                official AQI or a current health alert.
+              </p>
+              <a href={github + "/blob/main/research/STUDY.md"}>
+                Read the research report ↗
+              </a>
+            </details>
+          </>
+        )}
       </section>
     </>
   );
 }
 function App() {
+  const [area, setArea] = useState("india");
   const [mode, setMode] = useState(0),
     [manual, setManual] = useState(() => sample(0)),
     [external, setExternal] = useState(null);
@@ -923,7 +1135,9 @@ function App() {
       row = null;
     }
   }
-  const model = row?.result.model || "full";
+  const model = row?.result?.model;
+  const regional = mode === 1 && area === "india";
+  const local = model === "local";
   return (
     <>
       <header>
@@ -949,7 +1163,11 @@ function App() {
         <div className="intro">
           <div className="eyebrow">
             <MapPin />
-            Pune, India
+            {report
+              ? "India · Model study"
+              : mode === 0
+                ? "India · Daily estimates"
+                : "India"}
           </div>
           <h1>
             {report ? (
@@ -962,8 +1180,8 @@ function App() {
           </h1>
           <p>
             {report
-              ? "A time-based evaluation across four monitoring stations."
-              : "Recover a missing daily reading from local sensors or regional air data."}
+              ? "Compare station models on later dates and unseen cities."
+              : "Check air quality across India or recover missing daily readings from your own data."}
           </p>
         </div>
         <div hidden={report}>
@@ -993,40 +1211,80 @@ function App() {
               {mode === 0 ? (
                 <Manual record={manual} setRecord={setManual} error={error} />
               ) : mode === 1 ? (
-                <Live onRecord={setExternal} />
+                <>
+                  <div className="toggle">
+                    {["india", "pune"].map((s) => (
+                      <button
+                        key={s}
+                        aria-pressed={area === s}
+                        onClick={() => {
+                          if (area !== s) {
+                            setExternal(null);
+                            setArea(s);
+                          }
+                        }}
+                      >
+                        {s === "india" ? "Anywhere in India" : "Pune stations"}
+                      </button>
+                    ))}
+                  </div>
+                  {regional ? (
+                    <IndiaLive
+                      study={study}
+                      india={national}
+                      onRecord={setExternal}
+                    />
+                  ) : (
+                    <Live onRecord={setExternal} />
+                  )}
+                </>
               ) : (
                 <Csv onRecord={setExternal} />
               )}
             </section>
-            <Result
-              key={
-                mode +
-                "-" +
-                row?.date +
-                "-" +
-                row?.site +
-                "-" +
-                row?.preset +
-                "-" +
-                row?.i
-              }
-              row={row}
-            />
+            {regional && row ? (
+              <RegionalResult
+                india={national}
+                row={row}
+                study={study}
+                key={row.site + row.time}
+              />
+            ) : (
+              <Result
+                regional={regional}
+                key={
+                  mode +
+                  "-" +
+                  row?.date +
+                  "-" +
+                  row?.site +
+                  "-" +
+                  row?.preset +
+                  "-" +
+                  row?.i
+                }
+                row={row}
+              />
+            )}
           </div>
           <div className="cols lower">
-            {row && <Sensitivity row={row} />}
+            {regional
+              ? row?.values && <RegionalChart row={row} />
+              : row && !local && <Sensitivity row={row} />}
             <section className="card about">
               <h2>How it works</h2>
               <p>
-                When a PM₂.₅ sensor goes offline, other instruments may still
-                report. We use those readings to estimate the missing daily
-                average for one of four Pune stations.
+                {regional
+                  ? "Open-Meteo returns a CAMS regional estimate for your coordinates. A nearby station, when listed, can provide a separate archived daily measurement."
+                  : mode === 2
+                    ? "Use the India model with daily PM₁₀, learn from your own station history, or use the four Pune station models. Original measurements stay in your export."
+                    : "When a PM₂.₅ sensor goes offline, other instruments may still report. These presets use four Pune stations. Choose Live data for any Indian location or Upload CSV for your own station."}
               </p>
               <div className="pipeline">
                 {[
-                  [Database, "Readings"],
-                  [CircleCheck, "Unit checks"],
-                  [Layers, "Model"],
+                  [Database, regional ? "Location" : "Readings"],
+                  [CircleCheck, regional ? "Grid cell" : "Unit checks"],
+                  [Layers, regional ? "CAMS" : "Model"],
                   [Gauge, "PM₂.₅"],
                 ].map(([I, title], i) => (
                   <React.Fragment key={title}>
@@ -1044,7 +1302,13 @@ function App() {
             </section>
           </div>
         </div>
-        {report && <Report model={model} />}
+        {report && (
+          <Report
+            model={
+              regional || model === "india" || local ? "india" : model || "full"
+            }
+          />
+        )}
       </main>
       <footer className="wrap">
         <div>
@@ -1062,10 +1326,18 @@ function App() {
   );
 }
 const root = createRoot(document.getElementById("root"));
-root.render(<p className="loading">Loading the Pune models…</p>);
-fetch("./study.json", { cache: "no-cache" })
-  .then((r) => r.json())
-  .then((s) => {
+root.render(<p className="loading">Loading the models…</p>);
+Promise.all(
+  ["study", "india"].map((k) =>
+    fetch("./" + k + ".json", { cache: "no-cache" }).then((r) => {
+      if (!r.ok) throw Error();
+      return r.json();
+    }),
+  ),
+)
+  .then(([s, india]) => {
+    if (!india.model || !india.results?.external) throw Error();
+    national = india;
     if (s.schema !== 1 || !s.models || !s.samples?.length) throw Error();
     study = s;
     root.render(<App />);

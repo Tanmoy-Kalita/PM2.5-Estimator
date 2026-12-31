@@ -89,6 +89,9 @@ export function estimate(study, site, date, inputs, source = "station") {
   v.sine = Math.sin(phase);
   v.cosine = Math.cos(phase);
   for (const s of m.sites) v["site_" + s] = Number(String(site) === s);
+  return score(m, v, name);
+}
+export function score(m, v, name) {
   const x = m.order.map((k) => v[k]);
   let y = m.bias;
   if (m.type === "ridge") m.weights.forEach((w, i) => (y += w * x[i]));
@@ -112,7 +115,7 @@ export function estimate(study, site, date, inputs, source = "station") {
   };
 }
 
-async function get(url, signal) {
+export async function get(url, signal) {
   const r = await fetch(url, { signal, cache: "no-store" });
   if (!r.ok) fail("Source unavailable (" + r.status + "). Retry or use a CSV.");
   return r;
@@ -205,9 +208,9 @@ export function fromArchive(rows, site, date) {
   }
   return output;
 }
-export async function liveStation(study, site, signal) {
+export async function liveStation(study, site, signal, nearby = null) {
   const root = "https://openaq-data-archive.s3.amazonaws.com/";
-  const months = new Set([dayAgo(4).slice(0, 7), dayAgo(14).slice(0, 7)]);
+  const months = new Set([dayAgo().slice(0, 7), dayAgo(14).slice(0, 7)]);
   for (const month of months) {
     const prefix =
       "records/csv.gz/locationid=" +
@@ -245,6 +248,12 @@ export async function liveStation(study, site, signal) {
         { header: true, skipEmptyLines: true },
       ).data;
       const { pm25, ...inputs } = fromArchive(rows, site, date);
+      if (nearby) {
+        const pm10 = inputs.pm10 <= study.limits.pm10[1] ? inputs.pm10 : null;
+        if (pm25 !== undefined || pm10 != null)
+          return { ...nearby, date, pm25, pm10 };
+        continue;
+      }
       if (
         inputs.pm10 == null &&
         !["o3", "temperature", "relativehumidity"].every((k) => k in inputs)
@@ -259,7 +268,7 @@ export async function liveStation(study, site, signal) {
   );
 }
 export const columns = {
-  site: ["station", "site", "stationid", "stationname"],
+  site: ["station", "site", "stationid", "stationname", "location", "city"],
   date: ["date", "day"],
   pm10: ["pm10", "pm10ugm3"],
   o3: ["o3", "ozone", "o3ugm3"],
@@ -267,7 +276,7 @@ export const columns = {
   temperature: ["temperature", "temperaturec", "temp", "tempcc", "tempc"],
   pm25: ["pm25", "pm25ugm3", "actualpm25"],
 };
-const normalized = (s) =>
+export const normalized = (s) =>
   s
     .trim()
     .toLowerCase()
@@ -305,32 +314,43 @@ export function parseCsv(text) {
   return { header, rows, map };
 }
 export function batch(study, { header, rows, map }, site) {
+  validateMappings(study, header, map);
+  return stationRows(study, header, rows, map, site);
+}
+export function validateMappings(study, header, map, local = false) {
   const fields = Object.values(map).filter((i) => i >= 0);
   if (new Set(fields).size !== fields.length)
     fail("Assign each column only once.");
   if (
     map.date < 0 ||
-    (map.pm10 < 0 && study.keys.slice(1).some((k) => map[k] < 0))
+    (!local && map.pm10 < 0 && study.keys.slice(1).some((k) => map[k] < 0))
   )
     fail("Map Date and either PM₁₀ or the three other readings.");
   for (const [key, index] of Object.entries(map)) {
     if (index < 0) continue;
     const h = header[index];
     if (
-      (key === "pm10" || key === "o3" || key === "pm25") &&
-      /\b(?:m[gG]|pp[bm]|ng)\b/i.test(h)
+      key === "pm25" &&
+      /aqi|estimate|predicted|^pm10|lowerugm3|upperugm3/.test(normalized(h))
+    )
+      fail("Map the measured PM₂.₅ concentration as the reference.");
+    if (
+      ["pm10", "o3", "pm25", "so2", "no2", "co"].includes(key) &&
+      /(?:mg|ng)\s*[\/_·]?\s*m|\b(?:mg|ng|pp[bm])\b/i.test(h)
     )
       fail("Convert pollutant readings to µg/m³ before upload.");
     if (key === "temperature" && /(?:°\s*F|fahrenheit)/i.test(h))
       fail("Convert temperatures to °C before upload.");
     if (
-      study.keys.includes(key) &&
-      /^(?:pm25|aqi|subpm25|estimatedpm25|dominantpollutant)/.test(
+      !["site", "date", "pm25"].includes(key) &&
+      /(?:pm25|aqi|dominantpollutant|estimateugm3|lowerugm3|upperugm3)/.test(
         normalized(h),
       )
     )
       fail("Do not map a PM2.5 or AQI column as a predictor.");
   }
+}
+function stationRows(study, header, rows, map, site) {
   const seen = new Set();
   return rows.map((row, i) => {
     try {

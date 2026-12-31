@@ -176,6 +176,7 @@ def check(p, width):
         assert len(e.value.path().read_text().splitlines()) == 10001
     assert not [x for x in calls[before:] if x.startswith("http")], calls[before:]
     click("Live data")
+    click("Pune stations")
     page.locator(".feed select").first.select_option("3409439")
     for feed in ["grid", "archive"]:
         page.locator(".feed select").last.select_option(feed)

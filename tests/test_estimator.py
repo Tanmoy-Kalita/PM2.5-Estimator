@@ -75,6 +75,20 @@ def test_malformed(url, body):
     )
 
 
+def test_india():
+    req = dict(site="Ranchi", source="india", date="2026-11-10", inputs={"pm10": 115})
+    actual = client.post("/predict", json=req)
+    assert actual.status_code == 200
+    assert actual.json() == estimate(
+        study, "Ranchi", req["date"], req["inputs"], "india"
+    )
+    for inputs in [{"pm10": 1, "pm25": 1}, {"pm10": 501}, {"pm10": -1}, {"o3": 30}, {}]:
+        assert (
+            client.post("/predict", json={**req, "inputs": inputs}).status_code == 422
+        )
+    assert client.post("/predict", json={**req, "site": " "}).status_code == 422
+
+
 def test_config():
     for url in ["/health", "/api/health"]:
         assert client.get(url).json()["study"] == study["sha256"]
@@ -190,7 +204,9 @@ def test_training_dates(size):
     with patch.object(models, "load_ml_libs", return_value=libs), patch.object(
         models, "_make_model", return_value=Track()
     ):
-        models.run_training_pipeline(frame().iloc[:size], False, False, False, False, True, 2, 8)
+        models.run_training_pipeline(
+            frame().iloc[:size], False, False, False, False, True, 2, 8
+        )
     assert seen and max(seen) < int(size * 0.8)
 
 

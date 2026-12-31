@@ -740,6 +740,134 @@ details {
 details table {
   min-width: 420px;
 }
+.toggle,
+.quick,
+.matches button,
+.spark {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.toggle {
+  margin: 18px 0 20px;
+  border-bottom: 1px solid var(--line);
+  gap: 22px;
+}
+.toggle button {
+  font-size: 14px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  padding: 10px 0;
+}
+.toggle button[aria-pressed="true"] {
+  color: var(--green);
+  border-color: var(--green);
+}
+.finder form {
+  display: grid;
+  gap: 16px;
+}
+.finder p,
+.region p {
+  font-size: 14px;
+  margin-top: 14px;
+}
+.quick {
+  flex-wrap: wrap;
+}
+.quick button {
+  border-radius: 20px;
+  padding: 6px 12px;
+  background: #edf8f4;
+  color: var(--green);
+  font-size: 13px;
+}
+.matches {
+  max-height: 200px;
+  overflow: auto;
+}
+.matches button {
+  font-size: 14px;
+  width: 100%;
+  padding: 11px 4px;
+  text-align: left;
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--line);
+}
+.matches small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.matches svg {
+  width: 15px;
+}
+.matches button[aria-pressed="true"],
+.matches button:hover {
+  background: #edf8f4;
+  color: var(--green);
+}
+.region .interval,
+.route,
+.archive-note {
+  margin-top: 18px;
+}
+.region .view {
+  min-height: 313px;
+}
+.region .view small {
+  font-weight: 600;
+  display: block;
+  margin: 5px 0 0 20px;
+  color: var(--ink);
+}
+.region .resulthead {
+  flex-wrap: wrap;
+}
+.spark {
+  height: 100px;
+  align-items: end;
+  gap: 4px;
+  margin: 18px 0 6px;
+  border-bottom: 1px solid var(--line);
+}
+.spark span {
+  background: #198470;
+  border-radius: 4px 4px 0 0;
+  flex: 1;
+  min-height: 1px;
+}
+.spark span:hover {
+  background: #cf7739;
+}
+.location,
+.upload td,
+.upload button {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  .toggle button,
+  .quick button {
+    font-size: 12px;
+  }
+  .matches button {
+    flex-wrap: wrap;
+  }
+  .region .view {
+    min-height: 285px;
+  }
+  .region .resulthead {
+    font-size: 13px;
+  }
+  .quick {
+    gap: 5px;
+  }
+  .quick button {
+    padding: 6px 10px;
+  }
+  .matches small {
+    font-size: 11px;
+  }
+}
 .loading {
   padding: 60px;
   text-align: center;

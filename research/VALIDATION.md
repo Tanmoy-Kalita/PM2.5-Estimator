@@ -1,4 +1,6 @@
-# AirRecover release checks
+# AirRecover Pune release checks
+
+This page records the original Pune release. See [India coverage and independent checks](INDIA.md) for the later extension.
 
 [Public estimator](https://tanmoy-kalita.github.io/PM2.5-Estimator/) · [Deployed revision](https://github.com/Tanmoy-Kalita/PM2.5-Estimator/commit/033f407c516323be0398bcbddae5fd821ff5a3c3) · [Successful deployment](https://github.com/Tanmoy-Kalita/PM2.5-Estimator/actions/runs/53047001795) · [Study and comparison tables](STUDY.md)
 

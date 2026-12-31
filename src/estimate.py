@@ -16,6 +16,15 @@ def bundle():
     )
 
 
+@lru_cache(maxsize=1)
+def india_artifact():
+    root = Path(__file__).resolve().parents[1] / "frontend"
+    source = root / "public/india.json"
+    return json.loads(
+        (source if source.exists() else root / "dist/india.json").read_bytes()
+    )
+
+
 def vector(model, site, day, inputs):
     phase = (date.fromisoformat(day).month - 1) * pi / 6
     x = dict(inputs, sine=sin(phase), cosine=cos(phase))
@@ -41,7 +50,12 @@ def score(model, values):
 
 
 def estimate(data, site, day, inputs, source="station"):
-    if str(site) not in data["stations"]:
+    if source not in {"grid", "india", "station"}:
+        raise ValueError("Invalid source.")
+    if source == "india":
+        if not site.strip() or len(site) > 120 or set(inputs) != {"pm10"}:
+            raise ValueError("Provide a station name and daily PM10 only.")
+    elif str(site) not in data["stations"]:
         raise ValueError("Choose a supported station.")
     if (
         date.fromisoformat(day).isoformat() != day
@@ -59,8 +73,10 @@ def estimate(data, site, day, inputs, source="station"):
             or not data["limits"][k][0] <= v <= data["limits"][k][1]
         ):
             raise ValueError("Invalid input or range: " + k)
-    for name in (["grid"] if source == "grid" else ["full", "particle", "gas"]):
-        model = data["models"][name]
+    for name in (
+        [source] if source in {"grid", "india"} else ["full", "particle", "gas"]
+    ):
+        model = india_artifact()["model"] if name == "india" else data["models"][name]
         if all(k in inputs for k in model["required"]):
             y = score(model, vector(model, site, day, inputs))
             offset = model["radius"] * (y + 15)
