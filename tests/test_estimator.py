@@ -97,6 +97,7 @@ def test_config():
 
 def frame():
     df = pd.DataFrame({k: np.linspace(1, 50, 60) for k in ALL_FEATURES + ["PM2.5"]})
+    df["aerosol_optical_depth"] /= 100
     df["Date"] = pd.date_range("2025-01-01", periods=len(df))
     return df
 
@@ -134,6 +135,10 @@ def test_csv_jobs():
         ("NO2", -2),
         ("RelativeHumidity", 101),
         ("SO2", np.inf),
+        ("CO", 1e300),
+        ("temperature_2m", 999),
+        ("PM2.5", 500000),
+        ("aerosol_optical_depth", 11),
     ]:
         df = frame()
         if k == "Date":
@@ -159,7 +164,8 @@ def test_csv_jobs():
         del jobs[key]
 
 
-def test_training_dates():
+@pytest.mark.parametrize("size", [20, 23, 30, 60])
+def test_training_dates(size):
     from sklearn.model_selection import KFold, TimeSeriesSplit, train_test_split
     from sklearn.preprocessing import StandardScaler
     from sklearn.metrics import r2_score, mean_squared_error
@@ -171,15 +177,28 @@ def test_training_dates():
     seen = []
 
     class Track(LinearRegression):
+        def fit(self, X, y):
+            assert len(X) >= models.BEST_PARAMS["KNN"]["n_neighbors"]
+            self.last = max(X.index)
+            return super().fit(X, y)
+
         def predict(self, X):
+            assert min(X.index) > self.last
             seen.extend(X.index)
             return super().predict(X)
 
     with patch.object(models, "load_ml_libs", return_value=libs), patch.object(
         models, "_make_model", return_value=Track()
     ):
-        models.run_training_pipeline(frame(), False, False, False, False, True, 2, 8)
-    assert seen and max(seen) < 48
+        models.run_training_pipeline(frame().iloc[:size], False, False, False, False, True, 2, 8)
+    assert seen and max(seen) < int(size * 0.8)
+
+
+def test_extreme_csv_before_summaries():
+    df = frame()
+    df["PM2.5"] = 1e308
+    res = client.post("/api/datasets/csv", content=df.to_csv(index=False).encode())
+    assert res.status_code == 422 and "PM2.5" in res.json()["detail"]
 
 
 def test_bands():

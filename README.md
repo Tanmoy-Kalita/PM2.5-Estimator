@@ -1,8 +1,10 @@
 # AirRecover · PM2.5 Estimator
 
-[Open the live estimator](https://tanmoy-kalita.github.io/PM2.5-Estimator/) · [Read the study](research/STUDY.md) · [Inspect all results](research/results.json)
+[Open the live estimator](https://tanmoy-kalita.github.io/PM2.5-Estimator/) · [Read the study](research/STUDY.md) · [Inspect all results](research/results.json) · [Release checks](research/VALIDATION.md)
 
 AirRecover estimates a missing daily PM2.5 reading at four monitoring stations around Pune, India. It runs in a browser. Try the **Peak** example and reveal the actual measurement to see where the model struggles.
+
+[![AirRecover on desktop with the typical example, prediction range and feature sensitivity](docs/airrecover.png)](https://tanmoy-kalita.github.io/PM2.5-Estimator/)
 
 ## Three ways to estimate
 
@@ -24,7 +26,7 @@ Use one row per station and completed day in India. Concentrations are in µg/m�
 
 ## What the evidence supports
 
-On 221 later observations with all four inputs, MAE was **8.08 µg/m³**, compared with 8.46 for the existing RF configuration and 20.68 for a seasonal median. The difference from RF is uncertain. Local inputs were sufficient for only **19 of 88** genuine gaps in the test period. The separate regional model had a higher error of **14.73 µg/m³** across 356 known records. High concentrations are especially difficult. See the [study](research/STUDY.md) for fold variation, prediction ranges, peer estimates, joint failures and limits on generalization.
+On 221 later observations with all four inputs, MAE was **8.08 µg/m³**, compared with 8.46 for the existing RF configuration and 20.68 for a seasonal median. The difference from RF is uncertain. Local inputs were sufficient for only **19 of 88** genuine gaps in the test period. The separate regional model had a higher error of **14.73 µg/m³** across 356 known records. For the 29 complete test cases above 60 µg/m³, MAE increased to **16.72 µg/m³**. The full model’s nominal 90% ranges covered 85.5% of test observations. See the [study](research/STUDY.md) for fold variation, prediction ranges, peer estimates, joint failures and limits on generalization.
 
 ## Run locally
 
@@ -62,7 +64,7 @@ python -m pytest -q tests/test_estimator.py
 python tests/parity.py
 ```
 
-Compare the printed daily CSV SHA-256 with `sha256` in [the original results](research/results.json) before retraining. Upstream corrections can change scores. Retraining writes both the metrics and browser artifact. Run the parity test after installing frontend dependencies. To include HTTP, run `python tests/parity.py http://127.0.0.1:8501` against a matching Docker build. Run `python tests/smoke_api.py --all` to exercise all 15 lab models.
+Compare the printed daily CSV SHA-256 with `sha256` in [the original results](research/results.json) before retraining. Upstream corrections can change scores. Retraining writes both the metrics and browser artifact. Run the parity test after installing frontend dependencies. To include HTTP, run `python tests/parity.py http://127.0.0.1:8501` against a matching Docker build. Run `python tests/smoke_api.py --all` to exercise all 15 lab models. Add `--small` to repeat on a 23-row dataset with small training folds.
 
 For browser tests, install Chromium with `python -m playwright install chromium --only-shell`, then run `python tests/browser.py https://tanmoy-kalita.github.io/PM2.5-Estimator/`. This checks real upstream requests and separate, simulated failures.
 

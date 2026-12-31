@@ -140,7 +140,6 @@ def run_training_pipeline(
     has_date = "Date" in df.columns
     if has_date:
         df_sorted = df.sort_values("Date").reset_index(drop=True)
-        cv_splitter = TimeSeriesSplit(n_splits=5)
     else:
         df_sorted = df.reset_index(drop=True)
         cv_splitter = KFold(n_splits=5, shuffle=True, random_state=42)
@@ -152,6 +151,13 @@ def run_training_pipeline(
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.2, shuffle=(not has_date), random_state=None if has_date else 42
     )
+    if has_date:
+        # With 18 training days, the default initial window contains just
+        # three rows. Reserve enough for KNN in both stacking and CV.
+        n = len(X_train)
+        min_rows = BEST_PARAMS["KNN"]["n_neighbors"]
+        window = min(n // 6, (n - min_rows) // 5)
+        cv_splitter = TimeSeriesSplit(n_splits=5, test_size=window)
     scaler_X = StandardScaler()
     scaler_y = StandardScaler()
     X_train_sc = scaler_X.fit_transform(X_train)

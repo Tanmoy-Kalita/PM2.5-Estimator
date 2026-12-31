@@ -96,25 +96,17 @@ def store_dataset(df, name, source, live=None):
         raise HTTPException(
             422, detail="Dataset contains missing or non-finite numeric values."
         )
-    if (
-        df[
-            [
-                "NO2",
-                "SO2",
-                "CO",
-                "O3",
-                "WindSpeed",
-                "aerosol_optical_depth",
-                "RelativeHumidity",
-            ]
-        ]
-        < 0
-    ).any().any() or (df.RelativeHumidity > 100).any():
-        raise HTTPException(422, detail="Invalid pollutant, wind or humidity value.")
-    if (df[TARGET] < 0).any():
-        raise HTTPException(422, detail="PM2.5 values must be non-negative.")
-    if "Date" in df and df["Date"].isna().any():
-        raise HTTPException(422, detail="Date contains invalid values.")
+    # Broad daily guardrails for the local training lab. Check before reducing
+    # large finite values that could overflow summary statistics or model fits.
+    bounds = {
+        TARGET: (0, 1000), "NO2": (0, 2000), "SO2": (0, 5000),
+        "CO": (0, 100000), "O3": (0, 600), "RelativeHumidity": (0, 100),
+        "temperature_2m": (-100, 70), "WindSpeed": (0, 400),
+        "aerosol_optical_depth": (0, 10),
+    }
+    for key, (lo, hi) in bounds.items():
+        if not df[key].between(lo, hi).all():
+            raise HTTPException(422, detail=f"{key} must be between {lo} and {hi}.")
     values = df[TARGET]
     if live:
         live = {

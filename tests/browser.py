@@ -1,6 +1,7 @@
 """Exercise the production UI against real feeds and isolated failure simulations."""
 
-import csv, io, json, re, sys
+import csv, io, json, sys
+from datetime import date, timedelta
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -154,6 +155,25 @@ def check(p, width):
     click("Estimate rows")
     see("1 estimated")
     snap("upload")
+    if width == 390:
+        # Synthetic input for the published size limits. These rows have no
+        # station observations and must never be included in accuracy metrics.
+        for data, message in [
+            (b"x" * (10 * 1024 * 1024 + 1), "File exceeds"),
+            (b"date,pm10\n" + b"2026-05-01,2\n" * 10001, "Use at most"),
+        ]:
+            upload(data)
+            see(message)
+        rows = "date,pm10,o3,relativehumidity,temperature\n" + "".join(
+            f"{date(2026, 10, 1) - timedelta(days=i)},43,26,72,22\n"
+            for i in range(10000)
+        )
+        upload(rows.encode())
+        click("Estimate rows")
+        see("10000 estimated")
+        with page.expect_download() as e:
+            click("Export results")
+        assert len(e.value.path().read_text().splitlines()) == 10001
     assert not [x for x in calls[before:] if x.startswith("http")], calls[before:]
     click("Live data")
     page.locator(".feed select").first.select_option("3409439")
@@ -172,6 +192,20 @@ def check(p, width):
             click("Refresh data")
             page.locator(".feed .summarygrid").wait_for(timeout=30000)
         snap(feed)
+    if width == 390:
+        for site in D["stations"]:
+            if site == "3409439":
+                continue
+            page.locator(".feed select").first.select_option(site)
+            for feed in ["archive", "grid"]:
+                page.locator(".feed select").last.select_option(feed)
+                click("Fetch & estimate")
+                page.locator(".feed .summarygrid,.alert").first.wait_for(timeout=32000)
+                assert page.locator(".feed .summarygrid").count(), page.locator(
+                    ".feed"
+                ).inner_text()
+                print(D["stations"][site], feed, value(), flush=True)
+                fits()
     assert not errors, errors
     print(width, len(calls), "requests, zero normal console/HTTP errors", flush=True)
     # Deliberately incomplete responses must leave the interface usable.

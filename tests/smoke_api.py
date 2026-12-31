@@ -55,7 +55,8 @@ def main():
             "PM2.5",
         ]
     )
-    for i in range(60):
+    size = 23 if "--small" in sys.argv else 60
+    for i in range(size):
         writer.writerow(
             [
                 (date(2025, 1, 1) + timedelta(days=i)).isoformat(),
@@ -77,7 +78,7 @@ def main():
             "text/csv",
         )
     )
-    assert dataset["summary"]["count"] == 60
+    assert dataset["summary"]["count"] == size
     all_models = "--all" in sys.argv
     job = json.loads(
         request(
