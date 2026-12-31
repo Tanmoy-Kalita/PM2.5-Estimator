@@ -20,7 +20,7 @@ const families = [
   ['run_hyb', 'Hybrid models', 'Random Forest, XGBoost and SVM with LSTM'],
   ['run_kfold', 'Cross-validation', 'Five-fold validation across ML models'],
 ]
-const categories = ['Good', 'Moderate', 'Unhealthy for Sensitive Groups', 'Unhealthy', 'Very Unhealthy', 'Hazardous']
+const categories = ['Good', 'Satisfactory', 'Moderately polluted', 'Poor', 'Very poor', 'Severe']
 const colors = ['#29a778', '#e5b23c', '#ee873e', '#df5555', '#9857b7', '#80394e']
 const defaults = { run_ml: true, run_dl: false, run_ens: false, run_hyb: false, run_kfold: false, dl_epochs: 50, dl_batch_size: 32 }
 const sampleCities = ['Delhi', 'London', 'Tokyo', 'New York']
@@ -165,11 +165,11 @@ function SourceCard({ onLoad, dataset, loading, disabled, onBusy }) {
       <input id="dataset-name" className="text-input" value={name} maxLength={80} onChange={e => setName(e.target.value)}/>
       <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={e => setFile(e.target.files?.[0] || null)}/>
       <button className="upload-zone" onClick={() => fileRef.current?.click()}><FileUp size={21}/><span>{file ? file.name : 'Choose a CSV file'}</span><small>Up to 10 MB · 20–10,000 rows</small></button>
-      <p className="help-text">Required columns are the eight features and PM2.5. Date is optional.</p>
+      <p className="help-text">Use daily NO2, SO2, CO, O3, aerosol_optical_depth, temperature_2m, RelativeHumidity, WindSpeed and PM2.5. Include Date for time-based splits.</p>
     </>}
     <Notice>{error}</Notice>
     <button className="primary wide" disabled={loading || disabled || (mode === 'live' ? !selected : !file)} onClick={load}>
-      {loading ? <LoaderCircle size={17} className="spin"/> : <ArrowRight size={17}/>} {loading ? 'Loading data…' : mode === 'live' ? 'Load live data' : 'Load CSV data'}
+      {loading ? <LoaderCircle size={17} className="spin"/> : <ArrowRight size={17}/>} {loading ? 'Loading data…' : mode === 'live' ? 'Load modeled history' : 'Load CSV data'}
     </button>
     {dataset && <div className="loaded-note"><Check size={15}/> Loaded {dataset.name}</div>}
   </section>
@@ -269,7 +269,7 @@ function Results({ result, onNavigate }) {
   const best = names.reduce((a, b) => result.models[a].R2 >= result.models[b].R2 ? a : b, names[0])
   const model = names.includes(chosen) ? chosen : best
   if (!result) return <Empty icon={BarChart3} title="No analysis results yet" text="Load a dataset and run an analysis to compare model performance." action="Open model lab" onAction={() => onNavigate('Model lab')}/>
-  const rows = names.map(n => ({ Model: n, 'R²': result.models[n].R2, RMSE: result.models[n].RMSE, MAE: result.models[n].MAE, 'AQI F1': result.models[n].F1 }))
+  const rows = names.map(n => ({ Model: n, 'R²': result.models[n].R2, RMSE: result.models[n].RMSE, MAE: result.models[n].MAE }))
   const current = result.models[model]
   const points = current ? result.actual.map((actual,i) => ({ label: result.dates[i], actual, predicted: current.predicted[i] })) : []
   return <div className="stack">
@@ -280,19 +280,19 @@ function Results({ result, onNavigate }) {
     </section>}
     {current && <section className="card">
       <div className="subheading"><h2>Prediction detail</h2><select value={model} onChange={e => setChosen(e.target.value)}>{names.map(n => <option key={n}>{n}</option>)}</select></div>
-      <div className="metrics"><Metric label="R² score" value={format(current.R2, 3)} icon={Activity}/><Metric label="RMSE" value={format(current.RMSE)} unit="µg/m³" icon={BarChart3}/><Metric label="MAE" value={format(current.MAE)} unit="µg/m³" icon={Wind}/><Metric label="AQI match" value={format(current.aqiMatch)} unit="%" icon={Check}/></div>
+      <div className="metrics"><Metric label="R² score" value={format(current.R2, 3)} icon={Activity}/><Metric label="RMSE" value={format(current.RMSE)} unit="µg/m³" icon={BarChart3}/><Metric label="MAE" value={format(current.MAE)} unit="µg/m³" icon={Wind}/><Metric label="Band match" value={format(current.aqiMatch)} unit="%" icon={Check}/></div>
       <h3>Actual and estimated PM2.5</h3><ComparisonChart rows={points}/>
       <h3>Actual vs estimated</h3><div className="chart"><ResponsiveContainer width="100%" height="100%"><ScatterChart><CartesianGrid stroke="#e6edf0"/><XAxis type="number" dataKey="actual" name="Actual"/><YAxis type="number" dataKey="predicted" name="Estimated"/><Tooltip cursor={{strokeDasharray:'3 3'}}/><Scatter data={points} fill="#168d92"/></ScatterChart></ResponsiveContainer></div>
-      <h3>AQI category comparison</h3><p className="help-text">Weighted F1: {format(current.F1, 4)} · Within ±10 µg/m³: {current.within10}% · Within ±20 µg/m³: {current.within20}%</p>
+      <h3>CPCB PM2.5 band comparison</h3><p className="help-text">Within ±10 µg/m³: {current.within10}% · Within ±20 µg/m³: {current.within20}%</p>
       <div className="table-scroll"><table><thead><tr><th>Category</th><th>Actual</th><th>Predicted</th><th>Match %</th></tr></thead><tbody>{current.aqi.map(r => <tr key={r['AQI Category']}>{Object.values(r).map((v,i) => <td key={i}>{v}</td>)}</tr>)}</tbody></table></div>
       <button className="secondary" onClick={() => downloadCsv(points,'prediction-comparison.csv')}><ArrowDownToLine size={16}/> Export predictions</button>
     </section>}
-    {Object.keys(result.kfold || {}).length > 0 && <section className="card"><h2>Cross-validation</h2><div className="table-scroll"><table><thead><tr><th>Model</th><th>Mean R²</th><th>Std R²</th><th>Mean RMSE</th></tr></thead><tbody>{Object.entries(result.kfold).map(([n,v]) => <tr key={n}><td>{n}</td><td>{v['Mean R2']}</td><td>{v['Std R2']}</td><td>{v['Mean RMSE']}</td></tr>)}</tbody></table></div><button className="secondary" onClick={() => downloadCsv(Object.entries(result.kfold).map(([Model,v]) => ({Model,...v})),'cross-validation.csv')}><ArrowDownToLine size={16}/> Export validation</button></section>}
+    {Object.keys(result.kfold || {}).length > 0 && <section className="card"><h2>Cross-validation</h2><div className="table-scroll"><table><thead><tr><th>Model</th><th>Mean R²</th><th>Std R²</th><th>Mean RMSE</th><th>Std RMSE</th></tr></thead><tbody>{Object.entries(result.kfold).map(([n,v]) => <tr key={n}><td>{n}</td><td>{v['Mean R2']}</td><td>{v['Std R2']}</td><td>{v['Mean RMSE']}</td><td>{v['Std RMSE']}</td></tr>)}</tbody></table></div><button className="secondary" onClick={() => downloadCsv(Object.entries(result.kfold).map(([Model,v]) => ({Model,...v})),'cross-validation.csv')}><ArrowDownToLine size={16}/> Export validation</button></section>}
   </div>
 }
 function Explorer({ dataset, onNavigate }) {
   const [page, setPage] = useState(0)
-  if (!dataset) return <Empty icon={Table2} title="No dataset loaded" text="Load live data or a CSV to inspect records and feature relationships." action="Choose data" onAction={() => onNavigate('Overview')}/>
+  if (!dataset) return <Empty icon={Table2} title="No dataset loaded" text="Load modeled history or a CSV to inspect records and feature relationships." action="Choose data" onAction={() => onNavigate('Overview')}/>
   const keys = Object.keys(dataset.rows[0] || {})
   const pageSize = 20
   return <div className="stack"><DatasetSummary dataset={dataset}/>
@@ -306,7 +306,7 @@ function Explorer({ dataset, onNavigate }) {
       <div className="table-scroll"><table><thead><tr>{keys.map(k => <th key={k}>{k}</th>)}</tr></thead><tbody>{dataset.rows.slice(page * pageSize, (page+1)*pageSize).map((r,i) => <tr key={i}>{keys.map(k => <td key={k}>{typeof r[k] === 'number' ? format(r[k],2) : String(r[k] ?? '').slice(0,10)}</td>)}</tr>)}</tbody></table></div>
       <div className="pagination"><button className="secondary" disabled={!page} onClick={() => setPage(p => p-1)}>Previous</button><span>Page {page+1} of {Math.ceil(dataset.rows.length/pageSize)}</span><button className="secondary" disabled={(page+1)*pageSize >= dataset.rows.length} onClick={() => setPage(p => p+1)}>Next</button></div>
     </section>
-    <section className="card"><h2>AQI distribution</h2><Distribution dataset={dataset}/></section>
+    <section className="card"><h2>PM2.5 bands</h2><Distribution dataset={dataset}/></section>
   </div>
 }
 
@@ -345,11 +345,11 @@ export default function App() {
   const modelCard = <ModelCard settings={settings} setSettings={setSettings} dataset={dataset} job={job} onRun={run} loading={loading}/>
   return <>
     <header className="topbar"><div className="top-inner">
-      <button className="brand" onClick={() => navigate('Overview')}><span className="brand-mark"><BrandMark/></span><span>PM2.5 <b>Estimator</b></span></button>
+      <button className="brand" onClick={() => navigate('Overview')}><span className="brand-mark"><BrandMark/></span><span>PM2.5 <b>Training lab</b></span></button>
       <nav aria-label="Main navigation">{navigation.map(([label,Icon]) => <button key={label} className={page === label ? 'nav-active' : ''} onClick={() => navigate(label)}><Icon size={16}/>{label}</button>)}</nav>
       <div className="status"><i className={online ? '' : 'offline'}/>{online ? 'API online' : 'API offline'}</div>
     </div></header>
-    <main className="container">
+    <main className="container"><p className="help-text"><a href="./">← Open AirRecover</a> · Local experiments only. Location data uses modeled Open-Meteo targets. These scores do not validate the Pune estimator.</p>
       {page === 'Overview' && <>
         <Hero/>
         <div className="workspace-title"><div><div className="section-label"><span/> Workspace</div><h2>Configure your analysis</h2></div></div>

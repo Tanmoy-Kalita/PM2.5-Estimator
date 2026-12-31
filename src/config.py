@@ -1,22 +1,14 @@
 """Shared constants, feature definitions, AQI breakpoints, and model hyperparameters."""
 
 AQI_BREAKPOINTS = [
-    (0.0,   12.0,   "Good",                           "aqi-good"),
-    (12.1,  35.4,   "Moderate",                       "aqi-moderate"),
-    (35.5,  55.4,   "Unhealthy for Sensitive Groups", "aqi-sensitive"),
-    (55.5,  150.4,  "Unhealthy",                      "aqi-unhealthy"),
-    (150.5, 250.4,  "Very Unhealthy",                 "aqi-very"),
-    (250.5, 9999.0, "Hazardous",                      "aqi-hazardous"),
+    (0,30,"Good","aqi-good"),
+    (31,60,"Satisfactory","aqi-moderate"),
+    (61,90,"Moderately polluted","aqi-sensitive"),
+    (91,120,"Poor","aqi-unhealthy"),
+    (121,250,"Very poor","aqi-very"),
+    (251,float("inf"),"Severe","aqi-hazardous"),
 ]
-
-AQI_CATEGORY_ORDER = [
-    "Good",
-    "Moderate",
-    "Unhealthy for Sensitive Groups",
-    "Unhealthy",
-    "Very Unhealthy",
-    "Hazardous",
-]
+AQI_CATEGORY_ORDER = [row[2] for row in AQI_BREAKPOINTS]
 
 AQI_CATEGORY_COLORS = [
     "#00e400",
@@ -32,7 +24,7 @@ ALL_FEATURES = [
     "SO2",
     "CO",
     "O3",
-    "Optical_Depth_047",
+    "aerosol_optical_depth",
     "temperature_2m",
     "RelativeHumidity",
     "WindSpeed",

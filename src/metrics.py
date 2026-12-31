@@ -2,22 +2,19 @@
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import f1_score, mean_squared_error, r2_score
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 from src.aqi import pm25_to_aqi
 from src.config import AQI_CATEGORY_ORDER
 
 
-def eval_regression_and_aqi(y_true, y_pred) -> tuple[float, float, float]:
-    """Compute (R², RMSE, weighted AQI F1-score) rounded to 4 decimals."""
+def eval_regression(y_true, y_pred) -> tuple[float, float, float]:
+    """Compute (R², RMSE, MAE) rounded to 4 decimals."""
     yt = np.array(y_true).flatten()
     yp = np.array(y_pred).flatten()
     r2 = r2_score(yt, yp)
     rmse = np.sqrt(mean_squared_error(yt, yp))
-    ac = [pm25_to_aqi(v)[0] for v in yt]
-    pc = [pm25_to_aqi(v)[0] for v in yp]
-    f1 = f1_score(ac, pc, average="weighted", zero_division=0)
-    return round(float(r2), 4), round(float(rmse), 4), round(float(f1), 4)
+    return round(float(r2), 4), round(float(rmse), 4), round(float(mean_absolute_error(yt,yp)),4)
 
 
 def compute_comparison_stats(actual_s: np.ndarray, predicted_s: np.ndarray) -> dict:
@@ -73,5 +70,5 @@ def build_aqi_accuracy_table(y_true, y_pred) -> tuple[pd.DataFrame, float]:
         for cat in AQI_CATEGORY_ORDER
         if cat in ac or cat in pc
     ]
-    f1v = float(f1_score(ac, pc, average="weighted", zero_division=0))
+    f1v = float(np.mean(np.array(ac)==np.array(pc)))
     return pd.DataFrame(rows), f1v

@@ -69,7 +69,7 @@ def _fetch_aq(lat: float, lon: float, start: str, end: str) -> pd.DataFrame:
         "SO2": h["sulphur_dioxide"],
         "CO": h["carbon_monoxide"],
         "O3": h["ozone"],
-        "Optical_Depth_047": h["aerosol_optical_depth"],
+        "aerosol_optical_depth": h["aerosol_optical_depth"],
     })
 
 
@@ -124,7 +124,13 @@ def _fetch_wx_recent(lat: float, lon: float) -> tuple[pd.DataFrame, str]:
 @ttl_cache(ttl=1800, maxsize=32)
 def fetch_realtime_data(lat: float, lon: float) -> tuple[dict, pd.DataFrame]:
     """Fetch current day's live reading plus ~1 year of daily history for model training."""
-    today = date.today()
+    # Use the location's calendar, not the host's. Only train on closed days.
+    df_wx_recent, tz_str = _fetch_wx_recent(lat, lon)
+    try:
+        local_now = datetime.now(ZoneInfo(tz_str)).replace(tzinfo=None)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise ValueError("Unrecognized provider timezone")
+    today = local_now.date()
     hist_start = today - timedelta(days=365)
     archive_end = today - timedelta(days=6)
     recent_start = archive_end + timedelta(days=1)
@@ -143,7 +149,6 @@ def fetch_realtime_data(lat: float, lon: float) -> tuple[dict, pd.DataFrame]:
     ).drop_duplicates(subset="datetime").sort_values("datetime")
 
     df_wx_hist = _fetch_wx_archive(lat, lon, start_str, arch_end_s)
-    df_wx_recent, tz_str = _fetch_wx_recent(lat, lon)
     df_wx = pd.concat(
         [df_wx_hist, df_wx_recent],
         ignore_index=True,
@@ -151,13 +156,9 @@ def fetch_realtime_data(lat: float, lon: float) -> tuple[dict, pd.DataFrame]:
 
     df = pd.merge(df_aq, df_wx, on="datetime", how="inner")
 
-    try:
-        local_now = datetime.now(ZoneInfo(tz_str)).replace(tzinfo=None)
-    except ZoneInfoNotFoundError:
-        local_now = datetime.now(timezone.utc).replace(tzinfo=None)
     df_valid_today = df[df["datetime"] <= local_now].dropna(subset=[TARGET])
     if len(df_valid_today) == 0:
-        df_valid_today = df.dropna(subset=[TARGET])
+        raise ValueError("No observations before the current time")
 
     latest_row = df_valid_today.iloc[-1]
     today_info = {
@@ -171,13 +172,12 @@ def fetch_realtime_data(lat: float, lon: float) -> tuple[dict, pd.DataFrame]:
     }
 
     df["Date"] = df["datetime"].dt.date
+    df = df[df["Date"] < today]
     daily = df.groupby("Date").mean(numeric_only=True).reset_index()
     daily["Date"] = pd.to_datetime(daily["Date"])
     daily = daily.dropna(subset=[TARGET])
 
-    for col in ALL_FEATURES + [TARGET]:
-        if col in daily.columns and daily[col].isnull().sum() > 0:
-            daily[col] = daily[col].interpolate(method="linear", limit_direction="both")
+    daily = daily.dropna(subset=ALL_FEATURES)
 
     return today_info, daily.reset_index(drop=True)
 
@@ -185,6 +185,9 @@ def fetch_realtime_data(lat: float, lon: float) -> tuple[dict, pd.DataFrame]:
 def load_csv_data(uploaded_file) -> pd.DataFrame:
     """Load and lightly clean an uploaded CSV dataset."""
     df = pd.read_csv(uploaded_file)
+    if "Optical_Depth_047" in df and "aerosol_optical_depth" not in df:
+        df.rename(columns={"Optical_Depth_047":"aerosol_optical_depth"},inplace=True)
+    if not df.columns.is_unique or len(df)>10000: raise ValueError("Invalid CSV size")
     if "Date" in df.columns:
         parsed = pd.to_datetime(df["Date"], format="%d-%m-%Y", errors="coerce")
         if parsed.isna().all():
@@ -194,7 +197,7 @@ def load_csv_data(uploaded_file) -> pd.DataFrame:
     for col in ALL_FEATURES + [TARGET]:
         if col in df.columns:
             df[col] = pd.to_numeric(df[col], errors="coerce")
-            if df[col].isnull().sum() > 0:
-                df[col] = df[col].interpolate(method="linear", limit_direction="both")
 
-    return df.dropna(subset=[c for c in ALL_FEATURES + [TARGET] if c in df.columns]).reset_index(drop=True)
+
+    # Labeled research jobs require complete records. Leave gaps for /predict.
+    return df

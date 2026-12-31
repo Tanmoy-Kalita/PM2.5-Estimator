@@ -52,3 +52,5 @@ node_modules/
 frontend/dist/
 .vite/
 .chat-context/
+research/daily.csv
+.pytest_cache/

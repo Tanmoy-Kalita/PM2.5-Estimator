@@ -1,0 +1,6 @@
+-r ../research/requirements.txt
+pytest==9.2.0
+fastapi==0.170.9
+httpx2==2.18.4
+playwright==1.66.1
+uvicorn==0.58.0

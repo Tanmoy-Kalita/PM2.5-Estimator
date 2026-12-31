@@ -6,7 +6,7 @@ from contextlib import nullcontext
 from functools import lru_cache
 
 from src.config import ALL_FEATURES, BEST_PARAMS, ML_MODEL_NAMES, TARGET
-from src.metrics import eval_regression_and_aqi
+from src.metrics import eval_regression
 
 
 @lru_cache(maxsize=1)
@@ -170,7 +170,7 @@ def run_training_pipeline(
                 model.fit(X_train, y_train)
                 yp = model.predict(X_test)
                 pred_store[name] = yp
-                all_results[name] = dict(zip(["R2", "RMSE", "F1"], eval_regression_and_aqi(y_test, yp)))
+                all_results[name] = dict(zip(["R2", "RMSE", "MAE"], eval_regression(y_test, yp)))
                 stage(f"Trained {name} ({i + 1}/{len(ML_MODEL_NAMES)})")
 
     if run_dl:
@@ -181,14 +181,14 @@ def run_training_pipeline(
             snn.fit(X_train_sc, y_train_sc, epochs=dl_epochs, batch_size=dl_batch_size, callbacks=[es], verbose=0)
             yp = scaler_y.inverse_transform(snn.predict(X_test_sc, verbose=0))
             pred_store["SNN"] = yp
-            all_results["SNN"] = dict(zip(["R2", "RMSE", "F1"], eval_regression_and_aqi(y_test, yp)))
+            all_results["SNN"] = dict(zip(["R2", "RMSE", "MAE"], eval_regression(y_test, yp)))
 
         with stage("Training LSTM..."):
             lstm_model = _create_lstm(X_train_sc.shape[1], libs)
             lstm_model.fit(X_tr_l, y_train_sc, epochs=dl_epochs, batch_size=dl_batch_size, callbacks=[es], verbose=0)
             yp = scaler_y.inverse_transform(lstm_model.predict(X_te_l, verbose=0))
             pred_store["LSTM"] = yp
-            all_results["LSTM"] = dict(zip(["R2", "RMSE", "F1"], eval_regression_and_aqi(y_test, yp)))
+            all_results["LSTM"] = dict(zip(["R2", "RMSE", "MAE"], eval_regression(y_test, yp)))
 
     if run_ens:
         with stage("Training Ensemble Methods..."):
@@ -213,7 +213,7 @@ def run_training_pipeline(
                 estimator.fit(X_train, y_train)
                 yp = estimator.predict(X_test)
                 pred_store[ename] = yp
-                all_results[ename] = dict(zip(["R2", "RMSE", "F1"], eval_regression_and_aqi(y_test, yp)))
+                all_results[ename] = dict(zip(["R2", "RMSE", "MAE"], eval_regression(y_test, yp)))
 
             # Stacking: use manual expanding-window OOF when chronological to avoid
             # sklearn's cross_val_predict partition restriction with TimeSeriesSplit.
@@ -252,7 +252,7 @@ def run_training_pipeline(
                 stacker.fit(X_train, y_train)
                 yp = stacker.predict(X_test)
             pred_store["Stacking"] = yp
-            all_results["Stacking"] = dict(zip(["R2", "RMSE", "F1"], eval_regression_and_aqi(y_test, yp)))
+            all_results["Stacking"] = dict(zip(["R2", "RMSE", "MAE"], eval_regression(y_test, yp)))
 
             # Chronological holdout split for blending meta-learner when Date is present
             Xb_tr, Xb_val, yb_tr, yb_val = train_test_split(
@@ -268,7 +268,7 @@ def run_training_pipeline(
             meta.fit(np.hstack(btr), yb_val)
             yp = meta.predict(np.hstack(bte))
             pred_store["Blending"] = yp
-            all_results["Blending"] = dict(zip(["R2", "RMSE", "F1"], eval_regression_and_aqi(y_test, yp)))
+            all_results["Blending"] = dict(zip(["R2", "RMSE", "MAE"], eval_regression(y_test, yp)))
 
     if run_hyb:
         # Use strictly out-of-fold / expanding-window predictions so the LSTM never sees in-sample or future targets
@@ -317,23 +317,24 @@ def run_training_pipeline(
             with stage(f"Training {hname} Hybrid..."):
                 yp = _train_hybrid(base_name)
                 pred_store[hname] = yp
-                all_results[hname] = dict(zip(["R2", "RMSE", "F1"], eval_regression_and_aqi(y_test, yp)))
+                all_results[hname] = dict(zip(["R2", "RMSE", "MAE"], eval_regression(y_test, yp)))
 
     kfold_results: dict = {}
     if run_kfold:
         with stage("Running 5-Fold CV..."):
             for name in ML_MODEL_NAMES:
                 r2s, rmses = [], []
-                for ti, vi in cv_splitter.split(X):
+                for ti, vi in cv_splitter.split(X_train):
                     model = _make_model(name, libs)
-                    model.fit(X.iloc[ti], y.iloc[ti])
-                    yp = model.predict(X.iloc[vi])
-                    r2s.append(r2_score(y.iloc[vi], yp))
-                    rmses.append(np.sqrt(mse_fn(y.iloc[vi], yp)))
+                    model.fit(X_train.iloc[ti], y_train.iloc[ti])
+                    yp = model.predict(X_train.iloc[vi])
+                    r2s.append(r2_score(y_train.iloc[vi], yp))
+                    rmses.append(np.sqrt(mse_fn(y_train.iloc[vi], yp)))
                 kfold_results[name] = {
                     "Mean R2": round(float(np.mean(r2s)), 4),
-                    "Std R2": round(float(np.std(r2s)), 4),
+                    "Std R2": round(float(np.std(r2s, ddof=1)), 4),
                     "Mean RMSE": round(float(np.mean(rmses)), 4),
+                    "Std RMSE": round(float(np.std(rmses, ddof=1)), 4),
                 }
 
     return {

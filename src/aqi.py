@@ -1,4 +1,4 @@
-"""US EPA AQI classification helpers for PM2.5 concentrations."""
+"""India CPCB daily pollutant band helpers for PM2.5 concentrations."""
 
 from src.config import AQI_BREAKPOINTS
 
@@ -8,15 +8,16 @@ def pm25_to_aqi(val: float) -> tuple[str, str]:
     try:
         v = float(val)
     except (TypeError, ValueError):
-        return "Hazardous", "aqi-hazardous"
+        return "Unavailable", "aqi-unknown"
 
-    if v < 0:
-        v = 0.0
+    if v < 0 or not (v < float("inf")):
+        return "Unavailable", "aqi-unknown"
+    v = int(v+0.5)
 
     for _, hi, label, css in AQI_BREAKPOINTS:
         if v <= hi:
             return label, css
-    return "Hazardous", "aqi-hazardous"
+    return "Unavailable", "aqi-unknown"
 
 
 def aqi_pill(val: float) -> str:

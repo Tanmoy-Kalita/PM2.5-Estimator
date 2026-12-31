@@ -1,0 +1,79 @@
+"""Portable daily estimator. The public JS scorer consumes the same JSON."""
+
+from datetime import date, datetime, timezone, timedelta
+from math import cos, sin, pi, isfinite
+import json, struct
+from pathlib import Path
+from functools import lru_cache
+
+
+@lru_cache
+def bundle():
+    root = Path(__file__).resolve().parents[1] / "frontend"
+    path = root / "public/study.json"
+    return json.loads(
+        (path if path.exists() else root / "dist/study.json").read_bytes()
+    )
+
+
+def vector(model, site, day, inputs):
+    phase = (date.fromisoformat(day).month - 1) * pi / 6
+    x = dict(inputs, sine=sin(phase), cosine=cos(phase))
+    x.update({f"site_{s}": int(str(site) == str(s)) for s in model["sites"]})
+    return [x[k] for k in model["order"]]
+
+
+def score(model, values):
+    if model["type"] == "ridge":
+        return max(
+            0.0,
+            model["bias"]
+            + sum(w * v for w, v in zip(model["weights"], values, strict=True)),
+        )
+    v = struct.unpack(f"{len(values)}f", struct.pack(f"{len(values)}f", *values))
+    y = model["bias"]
+    for tree in model["trees"]:
+        node = tree
+        while isinstance(node, list):
+            node = node[2 if v[node[0]] <= node[1] else 3]
+        y += node
+    return max(0.0, y)
+
+
+def estimate(data, site, day, inputs, source="station"):
+    if str(site) not in data["stations"]:
+        raise ValueError("Choose a supported station.")
+    if (
+        date.fromisoformat(day).isoformat() != day
+        or date.fromisoformat(day)
+        >= datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+    ):
+        raise ValueError("Use YYYY-MM-DD.")
+    keys = data["gridKeys"] if source == "grid" else data["keys"]
+    for k, v in inputs.items():
+        if (
+            k not in keys
+            or not isinstance(v, (float, int))
+            or isinstance(v, bool)
+            or not isfinite(v)
+            or not data["limits"][k][0] <= v <= data["limits"][k][1]
+        ):
+            raise ValueError("Invalid input or range: " + k)
+    for name in (["grid"] if source == "grid" else ["full", "particle", "gas"]):
+        model = data["models"][name]
+        if all(k in inputs for k in model["required"]):
+            y = score(model, vector(model, site, day, inputs))
+            offset = model["radius"] * (y + 15)
+            return {
+                "outside": [
+                    k
+                    for k in model["required"]
+                    if not model["domain"][k][0] <= inputs[k] <= model["domain"][k][1]
+                ],
+                "estimate": y,
+                "lower": max(0, y - offset),
+                "upper": y + offset,
+                "model": name,
+                "unit": "µg/m³",
+            }
+    raise ValueError("Insufficient measurements.")

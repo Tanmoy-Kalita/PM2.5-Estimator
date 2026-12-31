@@ -18,6 +18,11 @@ import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
+from typing import Literal
+from pydantic import ConfigDict
+from src.estimate import bundle, estimate
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -48,15 +53,21 @@ def prune():
         if datasets[key]["created"] < cutoff:
             del datasets[key]
     for key in list(jobs):
-        if jobs[key].get("finished", jobs[key]["created"]) < cutoff and jobs[key]["status"] in ("complete", "failed"):
+        if jobs[key].get("finished", jobs[key]["created"]) < cutoff and jobs[key][
+            "status"
+        ] in ("complete", "failed"):
             del jobs[key]
-    finished = [key for key, job in jobs.items() if job["status"] in ("complete", "failed")]
+    finished = [
+        key for key, job in jobs.items() if job["status"] in ("complete", "failed")
+    ]
     for key in finished[:-12]:
         del jobs[key]
 
 
 def records(df):
-    return json.loads(df.to_json(orient="records", date_format="iso", double_precision=8))
+    return json.loads(
+        df.to_json(orient="records", date_format="iso", double_precision=8)
+    )
 
 
 def store_dataset(df, name, source, live=None):
@@ -66,11 +77,40 @@ def store_dataset(df, name, source, live=None):
     if len(df) < 20 or len(df) > 10000:
         raise HTTPException(422, detail="Provide between 20 and 10,000 valid rows.")
     df = df.copy()
+    if "Date" in df:
+        if (
+            df["Date"].isna().any()
+            or not pd.api.types.is_datetime64_any_dtype(df["Date"])
+            or getattr(df["Date"].dt, "tz", None) is not None
+        ):
+            raise HTTPException(422, detail="Use dates without a timezone.")
+        df["Date"] = df["Date"].dt.normalize()
+        if df["Date"].duplicated().any():
+            raise HTTPException(422, detail="Training accepts one row per date.")
+    elif df.duplicated(ALL_FEATURES + [TARGET]).any():
+        raise HTTPException(422, detail="Remove duplicate records before training.")
     for col in ALL_FEATURES + [TARGET]:
         df[col] = pd.to_numeric(df[col], errors="coerce")
         df[col] = df[col].replace([np.inf, -np.inf], np.nan)
     if df[ALL_FEATURES + [TARGET]].isna().any().any():
-        raise HTTPException(422, detail="Dataset contains missing or non-finite numeric values.")
+        raise HTTPException(
+            422, detail="Dataset contains missing or non-finite numeric values."
+        )
+    if (
+        df[
+            [
+                "NO2",
+                "SO2",
+                "CO",
+                "O3",
+                "WindSpeed",
+                "aerosol_optical_depth",
+                "RelativeHumidity",
+            ]
+        ]
+        < 0
+    ).any().any() or (df.RelativeHumidity > 100).any():
+        raise HTTPException(422, detail="Invalid pollutant, wind or humidity value.")
     if (df[TARGET] < 0).any():
         raise HTTPException(422, detail="PM2.5 values must be non-negative.")
     if "Date" in df and df["Date"].isna().any():
@@ -82,23 +122,39 @@ def store_dataset(df, name, source, live=None):
             for key, value in live.items()
         }
         live = {
-            key: (None if isinstance(value, float) and not np.isfinite(value) else value)
+            key: (
+                None if isinstance(value, float) and not np.isfinite(value) else value
+            )
             for key, value in live.items()
         }
     counts = values.map(lambda v: pm25_to_aqi(v)[0]).value_counts()
     corr = df[ALL_FEATURES + [TARGET]].corr().round(3)
     payload = {
-        "name": name[:80], "source": source, "live": live,
-        "features": ALL_FEATURES, "rows": records(df[["Date"] + ALL_FEATURES + [TARGET]] if "Date" in df else df[ALL_FEATURES + [TARGET]]),
+        "name": name[:80],
+        "source": source,
+        "live": live,
+        "features": ALL_FEATURES,
+        "rows": records(
+            df[["Date"] + ALL_FEATURES + [TARGET]]
+            if "Date" in df
+            else df[ALL_FEATURES + [TARGET]]
+        ),
         "summary": {
-            "count": len(df), "mean": round(float(values.mean()), 2),
-            "max": round(float(values.max()), 2), "min": round(float(values.min()), 2),
+            "count": len(df),
+            "mean": round(float(values.mean()), 2),
+            "max": round(float(values.max()), 2),
+            "min": round(float(values.min()), 2),
             "category": pm25_to_aqi(values.mean())[0],
             "start": df["Date"].min().strftime("%Y-%m-%d") if "Date" in df else None,
             "end": df["Date"].max().strftime("%Y-%m-%d") if "Date" in df else None,
         },
-        "distribution": [{"category": c, "count": int(counts.get(c, 0))} for c in AQI_CATEGORY_ORDER],
-        "correlation": {"labels": list(corr.columns), "values": json.loads(corr.to_json())},
+        "distribution": [
+            {"category": c, "count": int(counts.get(c, 0))} for c in AQI_CATEGORY_ORDER
+        ],
+        "correlation": {
+            "labels": list(corr.columns),
+            "values": json.loads(corr.to_json()),
+        },
     }
     key = uuid.uuid4().hex
     payload["id"] = key
@@ -119,14 +175,49 @@ def get_dataset(key):
         return item
 
 
+@app.exception_handler(RequestValidationError)
+async def invalid(request, exc):
+    # The rejected value may be a non-JSON float or invalid UTF-8.
+    return JSONResponse(
+        status_code=422,
+        content={"detail": "Invalid request. Check types, fields and ranges."},
+    )
+
+
+class Prediction(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid", allow_inf_nan=False)
+    site: str
+    date: str
+    source: Literal["station", "grid"] = "station"
+    inputs: dict[str, float]
+
+
+@app.post("/predict")
+def predict(body: Prediction):
+    try:
+        return estimate(bundle(), body.site, body.date, body.inputs, body.source)
+    except ValueError as exc:
+        raise HTTPException(422, detail=str(exc)) from exc
+
+
+@app.get("/health")
 @app.get("/api/health")
 def health():
-    return {"status": "ok"}
+    try:
+        return {"status": "ok", "study": bundle()["sha256"]}
+    except (OSError, KeyError, ValueError) as exc:
+        raise HTTPException(
+            503, detail="Build the frontend to install the model."
+        ) from exc
 
 
 @app.get("/api/config")
 def config():
-    return {"features": ALL_FEATURES, "target": TARGET, "categories": AQI_CATEGORY_ORDER}
+    return {
+        "features": ALL_FEATURES,
+        "target": TARGET,
+        "categories": AQI_CATEGORY_ORDER,
+    }
 
 
 @app.get("/api/locations")
@@ -138,6 +229,7 @@ def locations(q: str = Query(min_length=2, max_length=100)):
 
 
 class LiveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
     name: str = Field(min_length=1, max_length=80)
@@ -145,16 +237,24 @@ class LiveRequest(BaseModel):
 
 @app.post("/api/datasets/live")
 def live_dataset(body: LiveRequest):
+    if not body.name.strip():
+        raise HTTPException(422, detail="Select a location.")
     try:
         live, df = fetch_realtime_data(body.lat, body.lon)
     except Exception as exc:
         log.warning("Open-Meteo request failed: %s", exc)
-        raise HTTPException(503, detail="Open-Meteo data is unavailable. Please try again.") from exc
-    return store_dataset(df, body.name, "live", {**live, "lat": body.lat, "lon": body.lon})
+        raise HTTPException(
+            503, detail="Open-Meteo data is unavailable. Please try again."
+        ) from exc
+    return store_dataset(
+        df, body.name, "live", {**live, "lat": body.lat, "lon": body.lon}
+    )
 
 
 @app.post("/api/datasets/csv")
-async def csv_dataset(request: Request, name: str = Query(default="Uploaded dataset", max_length=80)):
+async def csv_dataset(
+    request: Request, name: str = Query(default="Uploaded dataset", max_length=80)
+):
     body = bytearray()
     async for chunk in request.stream():
         body.extend(chunk)
@@ -170,11 +270,15 @@ async def csv_dataset(request: Request, name: str = Query(default="Uploaded data
 @app.get("/api/datasets/{key}/csv")
 def download_dataset(key: str):
     df = get_dataset(key)["df"]
-    return Response(df.to_csv(index=False), media_type="text/csv",
-                    headers={"Content-Disposition": 'attachment; filename="pm25-data.csv"'})
+    return Response(
+        df.to_csv(index=False),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="pm25-data.csv"'},
+    )
 
 
 class TrainingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
     dataset_id: str
     run_ml: bool = True
     run_dl: bool = False
@@ -191,14 +295,28 @@ def run_job(key, rows, settings):
     try:
         with tempfile.TemporaryDirectory(prefix="pm25-job-") as tmp:
             folder = Path(tmp)
-            (folder / "input.json").write_text(json.dumps({"rows": rows, "settings": settings}), encoding="utf-8")
+            (folder / "input.json").write_text(
+                json.dumps({"rows": rows, "settings": settings}), encoding="utf-8"
+            )
             env = os.environ.copy()
-            env.update({"OMP_NUM_THREADS": "2", "TF_NUM_INTRAOP_THREADS": "2",
-                        "TF_NUM_INTEROP_THREADS": "1", "TF_CPP_MIN_LOG_LEVEL": "2",
-                        "OPENBLAS_NUM_THREADS": "2", "MKL_NUM_THREADS": "2"})
+            env.update(
+                {
+                    "OMP_NUM_THREADS": "2",
+                    "TF_NUM_INTRAOP_THREADS": "2",
+                    "TF_NUM_INTEROP_THREADS": "1",
+                    "TF_CPP_MIN_LOG_LEVEL": "2",
+                    "OPENBLAS_NUM_THREADS": "2",
+                    "MKL_NUM_THREADS": "2",
+                }
+            )
             with (folder / "worker.log").open("w", encoding="utf-8") as output:
-                process = subprocess.Popen([sys.executable, "-m", "api.worker", str(folder)],
-                                           cwd=ROOT, env=env, stdout=output, stderr=subprocess.STDOUT)
+                process = subprocess.Popen(
+                    [sys.executable, "-m", "api.worker", str(folder)],
+                    cwd=ROOT,
+                    env=env,
+                    stdout=output,
+                    stderr=subprocess.STDOUT,
+                )
                 deadline = time.monotonic() + 7200
                 while process.poll() is None:
                     if time.monotonic() > deadline:
@@ -208,18 +326,32 @@ def run_job(key, rows, settings):
                     progress = folder / "progress.json"
                     if progress.exists():
                         try:
-                            message = json.loads(progress.read_text(encoding="utf-8"))["message"]
+                            message = json.loads(progress.read_text(encoding="utf-8"))[
+                                "message"
+                            ]
                             with lock:
                                 jobs[key]["message"] = message
                         except (OSError, ValueError):
                             pass
                     time.sleep(0.5)
             if process.returncode != 0 or not (folder / "result.json").exists():
-                log.error("Training worker failed: %s", (folder / "worker.log").read_text(encoding="utf-8", errors="replace")[-4000:])
-                raise RuntimeError("Training failed. Check the server logs and dataset.")
+                log.error(
+                    "Training worker failed: %s",
+                    (folder / "worker.log").read_text(
+                        encoding="utf-8", errors="replace"
+                    )[-4000:],
+                )
+                raise RuntimeError(
+                    "Training failed. Check the server logs and dataset."
+                )
             result = json.loads((folder / "result.json").read_text(encoding="utf-8"))
         with lock:
-            jobs[key].update(status="complete", message="Analysis complete", result=result, finished=time.time())
+            jobs[key].update(
+                status="complete",
+                message="Analysis complete",
+                result=result,
+                finished=time.time(),
+            )
     except Exception as exc:
         log.exception("Training job failed")
         with lock:
@@ -230,16 +362,29 @@ def run_job(key, rows, settings):
 def create_job(body: TrainingRequest):
     dataset = get_dataset(body.dataset_id)
     settings = body.model_dump(exclude={"dataset_id"})
-    if not any(settings[k] for k in ("run_ml", "run_dl", "run_ens", "run_hyb", "run_kfold")):
-        raise HTTPException(422, detail="Select at least one model family or cross-validation.")
+    if not any(
+        settings[k] for k in ("run_ml", "run_dl", "run_ens", "run_hyb", "run_kfold")
+    ):
+        raise HTTPException(
+            422, detail="Select at least one model family or cross-validation."
+        )
     key = uuid.uuid4().hex
     with lock:
         prune()
         if sum(j["status"] in ("queued", "running") for j in jobs.values()) >= 3:
             raise HTTPException(429, detail="Training queue is full. Try again later.")
-        jobs[key] = {"id": key, "dataset_id": body.dataset_id, "status": "queued",
-                     "message": "Waiting for training worker", "created": time.time()}
-        rows = records(dataset["df"][(["Date"] if "Date" in dataset["df"] else []) + ALL_FEATURES + [TARGET]])
+        jobs[key] = {
+            "id": key,
+            "dataset_id": body.dataset_id,
+            "status": "queued",
+            "message": "Waiting for training worker",
+            "created": time.time(),
+        }
+        rows = records(
+            dataset["df"][
+                (["Date"] if "Date" in dataset["df"] else []) + ALL_FEATURES + [TARGET]
+            ]
+        )
         executor.submit(run_job, key, rows, settings)
         return jobs[key].copy()
 
@@ -255,4 +400,23 @@ def get_job(key: str):
 
 dist = ROOT / "frontend" / "dist"
 if dist.is_dir():
-    app.mount("/", StaticFiles(directory=dist, html=True), name="website")
+    # Mount only public assets. A catch-all mount masks API method errors.
+    from fastapi.responses import FileResponse
+
+    @app.get("/", include_in_schema=False)
+    def home():
+        return FileResponse(dist / "index.html")
+
+    def asset(path):
+        def response():
+            return FileResponse(path)
+
+        return response
+
+    for path in dist.iterdir():
+        if path.is_dir():
+            app.mount("/" + path.name, StaticFiles(directory=path), name=path.name)
+        elif path.is_file():
+            app.add_api_route(
+                "/" + path.name, asset(path), methods=["GET"], include_in_schema=False
+            )
