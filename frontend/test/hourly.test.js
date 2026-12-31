@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import {
   predictHour,
   istHour,
-  regional,
+  fetchRegional,
+  predictRegional,
   observedHours,
   compareHours,
   nearby,
@@ -67,8 +68,15 @@ test("provider PM2.5 cannot affect predictions, and missing signals never become
       }),
     };
   });
-  const run = () =>
-    regional({ lat: 15, lon: 76, name: "Point" }, undefined, model, stations);
+  const run = async () => {
+    const input = await fetchRegional(
+      { lat: 15, lon: 76, name: "Point" },
+      undefined,
+      stations,
+    );
+    assert.equal(input.result, undefined);
+    return predictRegional(model, input);
+  };
   const a = await run();
   assert.equal(a.mean, null);
   assert.deepEqual(new URL(source).searchParams.get("hourly").split(","), keys);

@@ -1,3 +1,4 @@
+import { remember } from "./computation.js";
 import {
   dayAgo,
   get,
@@ -121,18 +122,24 @@ function learner(size) {
           for (let k = i; k <= size; k++) matrix[j][k] -= scale * matrix[i][k];
         }
     }
-    return Math.max(
-      0,
-      x.reduce(
-        (a, v, i) => a + ((v - means[i]) / sd[i]) * matrix[i][size],
-        means[size],
+    const terms = x.map((v, i) => ((v - means[i]) / sd[i]) * matrix[i][size]);
+    const start = means[size];
+    return {
+      estimate: Math.max(
+        0,
+        terms.reduce((a, v) => a + v, start),
       ),
-    );
+      terms,
+      start,
+    };
   };
   return (row, keys) => {
     const x = [...keys.map((k) => row.inputs[k]), ...phase(row.date)];
     const y = row.reference,
-      p = count >= 30 ? predict(x) : null;
+      begin = performance.now(),
+      run = count >= 30 ? predict(x) : null,
+      elapsed = performance.now() - begin,
+      p = run?.estimate ?? null;
     if (count < 60)
       row.error = "Needs 60 earlier labeled days (" + count + " available).";
     else if (loss >= baseline)
@@ -149,6 +156,11 @@ function learner(size) {
         baseline: baseline / (count - 30),
         unit,
       };
+      remember(row.result, {
+        ...run,
+        elapsed,
+        keys: [...keys, "sine", "cosine"],
+      });
       if (row.result.outside.length) row.note = "Outside earlier feature range";
     }
     if (y == null) return;

@@ -1,0 +1,306 @@
+.runActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.control .runActions button.primary {
+  margin: 0;
+  padding-inline: 8px;
+  font-size: 14px;
+}
+@media (max-width: 480px) {
+  .control .runActions button.primary {
+    font-size: 13px;
+    gap: 4px;
+    padding-inline: 2px;
+  }
+  .control .runActions button.primary svg {
+    width: 15px;
+  }
+}
+@media (max-width: 350px) {
+  .control .runActions button.primary svg {
+    display: none;
+  }
+}
+.control .tabs button {
+  font-size: 14px;
+}
+.control .tabs button svg {
+  width: 18px;
+}
+.control button.primary {
+  min-height: 46px;
+}
+.control button.primary:disabled {
+  background: #e8eeec;
+  color: #637772;
+  opacity: 1;
+  box-shadow: none;
+}
+.control .predict {
+  margin-top: 18px;
+}
+.control .fetch.fetched {
+  background: #edf8f4;
+  color: var(--green);
+  box-shadow: none;
+}
+.control .fetch.fetched:hover,
+.manualEdit:hover,
+.quick button[aria-pressed="true"] {
+  background: #d8eee7;
+  color: #08665a;
+}
+.editLine,
+.runTitle,
+.treeHead,
+.treeHead > div,
+.treeHead label,
+.leaf,
+.math dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.editLine {
+  margin: 18px 0 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  font-size: 14px;
+}
+.manualEdit {
+  font-size: 13px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: #eff7f4;
+  color: var(--green);
+}
+.manualEdit svg {
+  width: 15px;
+}
+.control .context {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.control .features > div {
+  gap: 12px 18px;
+}
+.control .features b {
+  display: block;
+  margin: 3px 0 0;
+}
+.control .features small {
+  display: block;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.control .source-line {
+  margin-top: 15px;
+}
+.matches small:first-child {
+  display: block;
+  padding: 5px 0;
+  color: var(--muted);
+}
+.editFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+  margin-bottom: 15px;
+}
+.editFields label {
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+}
+.editFields .field input {
+  padding-right: 54px;
+}
+.editFields .field small {
+  right: 9px;
+  font-size: 12px;
+}
+.editFields .field:has(small:empty) input {
+  padding-right: 10px;
+}
+.result.empty {
+  min-height: 497px;
+}
+.result.empty p {
+  margin: 11px auto 16px;
+  line-height: 1.55;
+}
+.emptyModel,
+.runTitle span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.emptyModel {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--green);
+  border: 1px solid #b9dacf;
+  border-radius: 30px;
+  padding: 8px 13px;
+  background: #ffffff95;
+}
+.emptyModel svg {
+  width: 16px;
+}
+.modelRun {
+  margin-top: 16px;
+  background: #f5f9f8;
+  border: 1px solid #dce9e5;
+  border-radius: 12px;
+  padding: 14px;
+  line-height: 1.45;
+  min-width: 0;
+}
+.runTitle {
+  font-size: 14px;
+  font-weight: 700;
+}
+.runTitle svg {
+  width: 17px;
+  color: var(--green);
+}
+.runTime {
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.runMeta {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 5px;
+}
+.stationNow .modelRun {
+  padding: 10px 12px;
+  background: white;
+  margin-top: 10px;
+}
+.modelRun .explain {
+  margin: 10px 0 0;
+  overflow: visible;
+}
+.modelRun .explain summary {
+  font-size: 13px;
+  padding: 11px 0 0;
+}
+.math,
+.modelRun .explain p {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 11px 0 0;
+}
+.math dl {
+  padding: 11px 12px;
+  border-radius: 8px;
+  background: white;
+  margin: 4px 0;
+}
+.math dl > div {
+  padding: 4px 0;
+}
+.math dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.math dl:first-child > div:last-child {
+  border-top: 1px solid var(--line);
+  margin-top: 5px;
+  padding-top: 9px;
+  color: var(--green);
+  font-weight: 700;
+}
+.math dl:first-child > div:last-child dd,
+.leaf b {
+  color: var(--green);
+}
+.math li {
+  overflow-wrap: anywhere;
+}
+.math ol {
+  padding-left: 24px;
+  line-height: 1.8;
+}
+.math li::marker {
+  color: var(--green);
+}
+.treeHead {
+  margin-top: 12px;
+}
+.treeHead label {
+  font-size: 13px;
+}
+.treeHead select,
+.treeHead button {
+  height: 35px;
+  width: auto;
+  padding: 5px 8px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  color: var(--green);
+  border-radius: 8px;
+  background: white;
+  margin: 0;
+}
+.treeHead button:not(:disabled):hover {
+  border-color: var(--green);
+}
+.modelRun .explain p.timingNote {
+  font-size: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 760px) {
+  .result.empty {
+    min-height: 350px;
+    padding-top: 30px;
+    padding-bottom: 155px;
+  }
+  .result.empty p {
+    margin: 8px auto 12px;
+  }
+  .result.empty > svg:not(.landscape) {
+    height: 32px;
+    margin-bottom: 12px;
+  }
+  .control .tabs button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 490px) {
+  .editFields {
+    gap: 12px 9px;
+  }
+  .editFields .field input[type="number"] {
+    font-size: 15px;
+    padding-left: 10px;
+  }
+  .modelRun {
+    padding: 12px;
+  }
+  .control .tabs button {
+    gap: 6px;
+  }
+  .stationNow .modelRun {
+    padding: 10px;
+  }
+  .math dl {
+    padding: 8px;
+  }
+  .control .editLine {
+    font-size: 13px;
+  }
+}

@@ -1,24 +1,43 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Search, MapPin, RefreshCw, Radio, Clock3 } from "lucide-react";
+import {
+  Download,
+  MapPin,
+  RefreshCw,
+  Radio,
+  Clock3,
+  LoaderCircle,
+} from "lucide-react";
 import { places } from "./india";
-import { regional, stationCheck, signals, slotLabel } from "./hourly";
-import { datestr, fmt, unit } from "./inference";
+import {
+  fetchRegional,
+  predictRegional,
+  istHour,
+  stationCheck,
+  signals,
+  slotLabel,
+} from "./hourly";
+import { datestr, fmt, unit, number } from "./inference";
+import { ModelRun, Predict, EditButton, EditFields } from "./ModelRun";
 import Landscape from "./Landscape";
 
-export default function IndiaLive({ hourly, monitors, onRecord }) {
-  const [query, setQuery] = useState(""),
+const units = (k) => (k === "aerosol_optical_depth" ? "" : unit);
+export default function IndiaLive({ hourly, monitors, onRecord, onReady }) {
+  const [query, setQuery] = useState("Guwahati"),
     [options, setOptions] = useState([]),
     [active, setActive] = useState(null),
     [busy, setBusy] = useState(""),
     [error, setError] = useState(""),
-    [loaded, setLoaded] = useState(null);
+    [loaded, setLoaded] = useState(null),
+    [draft, setDraft] = useState(null);
   const current = useRef();
   useEffect(() => () => current.current?.abort(), []);
   function clear() {
     current.current?.abort();
     setError("");
     setLoaded(null);
+    setDraft(null);
     setBusy("");
+    onReady(false);
     onRecord(null);
   }
   async function load(text, selected = null) {
@@ -33,22 +52,22 @@ export default function IndiaLive({ hourly, monitors, onRecord }) {
         const results = await places(text, c.signal);
         if (c.signal.aborted) return;
         setOptions(results);
-        if (results.length > 1) return;
-        point = results[0];
+        const exact = results.filter(
+          (p) =>
+            p.name.split(",")[0].toLowerCase() === text.trim().toLowerCase(),
+        );
+        if (results.length > 1 && exact.length !== 1) return;
+        point = exact[0] ?? results[0];
       }
       setActive(point);
       setBusy("Fetching model inputs…");
-      const data = await regional(
-        point,
-        c.signal,
-        hourly.model,
-        monitors.stations,
-      );
+      const data = await fetchRegional(point, c.signal, monitors.stations);
       if (!c.signal.aborted) {
         setLoaded(data);
-        onRecord(data);
+        onReady(true);
       }
     } catch (e) {
+      if (current.current !== c) return;
       if (c.signal.reason === "timeout")
         setError("Request timed out. Try again.");
       else if (!c.signal.aborted)
@@ -68,110 +87,182 @@ export default function IndiaLive({ hourly, monitors, onRecord }) {
     setActive(null);
     setQuery(q);
   }
+  function revise(inputs) {
+    setDraft(inputs);
+    setError("");
+    onRecord(null);
+    onReady(!!(inputs || loaded));
+  }
+  function predict() {
+    setError("");
+    try {
+      let inputs = null;
+      if (draft) {
+        inputs = {};
+        for (const [k, name] of Object.entries(signals)) {
+          const limit = k === "aerosol_optical_depth" ? 20 : 100000;
+          let n;
+          try {
+            n = number(draft[k]);
+          } catch {
+            throw Error("Enter a number for " + name + ".");
+          }
+          if (n < 0 || n > limit)
+            throw Error(
+              name +
+                " must be between 0 and " +
+                limit +
+                (units(k) ? " " + units(k) : "") +
+                ".",
+            );
+          inputs[k] = n;
+        }
+      }
+      const stamp = istHour(),
+        point = { name: "Manual scenario" };
+      const snapshot = loaded ?? {
+        point,
+        site: point.name,
+        stamp,
+        time: stamp.slice(11),
+        date: stamp.slice(0, 10),
+        source: "regional",
+      };
+      onRecord(predictRegional(hourly.model, snapshot, inputs));
+    } catch (e) {
+      setError(e.message);
+      onRecord(null);
+    }
+  }
   return (
     <div className="finder">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          load(query, active);
-        }}
-      >
-        <label>
-          City, town or coordinates
-          <input
-            type="search"
-            placeholder="Search India or enter 26.18, 91.74"
-            value={query}
-            onChange={(e) => edit(e.target.value)}
-            maxLength={110}
-          />
-        </label>
-        {!options.length && (
-          <div className="quick">
-            {["Guwahati", "Delhi", "Bengaluru"].map((city) => (
-              <button
-                type="button"
-                key={city}
-                onClick={() => {
-                  edit(city);
-                  load(city);
-                }}
-              >
-                {city}
-              </button>
-            ))}
+      {!draft && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            load(query, active);
+          }}
+        >
+          <label>
+            City, town or coordinates
+            <input
+              type="search"
+              placeholder="Search India or enter 26.18, 91.74"
+              value={query}
+              onChange={(e) => edit(e.target.value)}
+              maxLength={110}
+            />
+          </label>
+          {!options.length && (
+            <div className="quick">
+              {["Guwahati", "Delhi", "Bengaluru"].map((city) => (
+                <button
+                  type="button"
+                  key={city}
+                  aria-pressed={query === city}
+                  onClick={() => edit(city)}
+                >
+                  {city}
+                </button>
+              ))}
+            </div>
+          )}
+          {options.length > 1 && !active && (
+            <div className="matches">
+              {!active && (
+                <small>Choose a location to fetch its readings.</small>
+              )}
+              {options.map((p, i) => (
+                <button
+                  type="button"
+                  key={i}
+                  aria-pressed={active === p}
+                  onClick={() => load(query, p)}
+                >
+                  <MapPin />
+                  {p.name}
+                  <small>
+                    {fmt(p.lat, 2)}°, {fmt(p.lon, 2)}°
+                  </small>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="runActions">
+            <button
+              className={"primary fetch" + (loaded ? " fetched" : "")}
+              disabled={!!busy || query.trim().length < 2}
+            >
+              {busy ? <LoaderCircle className="spin" /> : <Download />}
+              {busy || "Fetch Live Data"}
+            </button>
+            <Predict disabled={!!busy || !loaded} onClick={predict} />
           </div>
-        )}
-        {options.length > 1 && (
-          <div className="matches">
-            {options.map((p, i) => (
-              <button
-                type="button"
-                key={i}
-                aria-pressed={active === p}
-                onClick={() => load(query, p)}
-              >
-                <MapPin />
-                {p.name}
-                <small>
-                  {fmt(p.lat, 2)}°, {fmt(p.lon, 2)}°
-                </small>
-              </button>
-            ))}
-          </div>
-        )}
-        {(!options.length || active || busy) && (
-          <button
-            className="primary"
-            disabled={!!busy || query.trim().length < 2}
-          >
-            {loaded ? <RefreshCw /> : <Search />}
-            {busy ||
-              (loaded
-                ? "Refresh location"
-                : active
-                  ? "Fetch location"
-                  : "Find location")}
-          </button>
-        )}
-      </form>
-      {error && (
-        <p className="alert" role="alert">
-          {error}
-        </p>
+        </form>
       )}
       {loaded && (
         <div className="source-line">
           <Clock3 />
-          Requested point · {fmt(loaded.point.lat, 4)}° N,{" "}
-          {fmt(loaded.point.lon, 4)}° E
+          {loaded.point.name} · {datestr(loaded.date)} · {loaded.time} IST
         </div>
       )}
-      {loaded ? (
-        <details className="features" open>
-          <summary>Model inputs · CAMS Global</summary>
+      <div className="editLine">
+        <b>
+          {draft ? "Manual inputs" : loaded ? "CAMS Global" : "Model inputs"}
+        </b>
+        <EditButton
+          editing={!!draft}
+          disabled={!!busy}
+          loaded={!!loaded}
+          onClick={() => revise(draft ? null : { ...loaded?.inputs })}
+        />
+      </div>
+      {draft ? (
+        <>
+          <EditFields
+            labels={signals}
+            values={draft}
+            units={units}
+            onChange={revise}
+          />
+          <p className="context">
+            Use regional concentrations for{" "}
+            {loaded ? loaded.time + " IST" : "the current hour in India"}.
+            Aerosol optical depth has no unit. Manual scenarios omit station
+            comparisons.
+          </p>
+        </>
+      ) : loaded ? (
+        <div className="features">
           <div>
             {Object.entries(signals).map(([k, name]) => (
               <span key={k}>
                 {name}
                 <b>
-                  {fmt(loaded.inputs[k], k === "aerosol_optical_depth" ? 2 : 1)}{" "}
-                  {k === "aerosol_optical_depth" ? "" : unit}
+                  {loaded.inputs[k]} {units(k)}
                 </b>
               </span>
             ))}
           </div>
           <small>
-            The regional model also uses local hour and month. The separate
-            station estimate can use PM₂.₅ reports from 4 to 16 days earlier.
+            Requested point · {fmt(loaded.point.lat, 4)}° N,{" "}
+            {fmt(loaded.point.lon, 4)}° E<br />
+            The model also uses local hour and month. Provider PM₂.₅ is
+            excluded.
           </small>
-        </details>
+        </div>
       ) : (
-        <p>
-          Choose a place to run the model. For unlisted towns or villages, enter
-          latitude and longitude. Searches and coordinates go to Open-Meteo.
+        <p className="context">
+          Fetch seven atmospheric readings for a location in India, or enter
+          your own values.
         </p>
       )}
+      {error && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+      {draft && <Predict disabled={!!busy} onClick={predict} />}
     </div>
   );
 }
@@ -305,6 +396,7 @@ function StationHistory({ row, model, local, onMatch }) {
                       {check.current.sources.length} earlier reports. Local
                       spikes may still be missed.
                     </small>
+                    <ModelRun result={check.current} />
                     <details className="sourceDates">
                       <summary>How this estimate works</summary>
                       <p>
@@ -418,7 +510,7 @@ export function RegionalResult({ row, hourly, onMatch }) {
         <div className="resulthead">
           <span>
             <Radio />
-            Regional PM₂.₅ prediction
+            {row.scenario ? "Manual scenario" : "Regional PM₂.₅ prediction"}
           </span>
           <span className="tag">AirRecover ML</span>
         </div>
@@ -441,9 +533,11 @@ export function RegionalResult({ row, hourly, onMatch }) {
           </b>
         </div>
         <p className="small">
-          Based on regional inputs at roughly 45 km resolution. The range
-          covered {fmt(hourly.results.coverage * 100)}% of held-out station
-          hours. Pollution peaks can be underestimated.
+          {row.scenario
+            ? "Manual scenario. This range was calibrated on regional data."
+            : "Based on regional inputs at roughly 45 km resolution."}{" "}
+          The range covered {fmt(hourly.results.coverage * 100)}% of held-out
+          station hours. Pollution peaks can be underestimated.
         </p>
         {!!r.outside.length && (
           <p className="alert">
@@ -451,12 +545,15 @@ export function RegionalResult({ row, hourly, onMatch }) {
             {r.outside.map((k) => signals[k]).join(", ")}. Use caution.
           </p>
         )}
-        <StationHistory
-          row={row}
-          model={hourly.model}
-          local={hourly.station?.model}
-          onMatch={onMatch}
-        />
+        <ModelRun result={r} />
+        {!row.scenario && (
+          <StationHistory
+            row={row}
+            model={hourly.model}
+            local={hourly.station?.model}
+            onMatch={onMatch}
+          />
+        )}
       </div>
     </div>
   );

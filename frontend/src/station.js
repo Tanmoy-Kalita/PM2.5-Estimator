@@ -102,5 +102,8 @@ export function corrected(model, features, history) {
     x,
     "station",
   );
-  return { ...prediction, sources: history.sources, profile: x.profile };
+  return Object.assign(prediction, {
+    sources: history.sources,
+    profile: x.profile,
+  });
 }

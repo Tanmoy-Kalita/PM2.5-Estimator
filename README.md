@@ -2,15 +2,27 @@
 
 [Open the live estimator](https://tanmoy-kalita.github.io/PM2.5-Estimator/) · [Station history and peaks](research/PEAKS.md) · [Regional study](research/HOURLY.md) · [Daily India study](research/INDIA.md) · [Pune study](research/STUDY.md) · [Pune metrics](research/results.json) · [Release checks](research/HOURLY.md#release-checks)
 
-AirRecover predicts hourly PM2.5 across India, compares estimates with nearby monitors and fills missing daily station readings. Try **Live data → Anywhere in India** with a city or coordinates. For your own measurements, open **Upload CSV**. Your file stays on your device.
+AirRecover predicts hourly PM2.5 across India, compares estimates with nearby monitors and fills missing daily station readings. Choose a city or coordinates under **Live Data**, click **Fetch Live Data**, review the inputs and click **Predict PM2.5**. For your own measurements, open **Upload CSV**. Your file stays on your device.
 
 [![AirRecover comparing hourly predictions with reported PM2.5 in Guwahati](docs/india.png)](https://tanmoy-kalita.github.io/PM2.5-Estimator/)
 
-## Three ways to estimate
+## Live Data
 
-- **Manual** — Choose Katraj Dairy, Pune University, Wakad or Mhada Colony. Enter the day and the other sensors’ daily averages. Clear an input to see what remains possible. The sensitivity chart changes one predictor at a time.
-- **Upload CSV** — Use measured PM10 at an Indian station, select one of four studied Pune stations, or learn from your own station history. PM2.5 is optional for the two pretrained methods. Private training needs 60 earlier complete labeled days per site, with separate predictions and error checks for each site. Switch between stations in the chart and check predictions against known readings. The export keeps the observations and adds estimates, ranges, model names, status and reasons. Files stay in the browser. No API key or sign-in is required.
-- **Live data** — Choose a city, town or coordinates in India. The browser predicts the current hour from seven atmospheric variables and local time. Provider PM2.5 is excluded from this request. When a nearby monitor has enough history, a second estimate uses its older reports together with regional inputs. The app compares earlier predictions and reports at the same place and hour. It warns about unusually fixed PM2.5 to PM10 ratios. Tap a point or use arrow keys to explore predictions, measurements and absolute errors. Switch to your location for yesterday's profile. For the four Pune models, fetch the last completed local day from [CAMS via Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) or request the latest qualifying station day from [OpenAQ](https://docs.openaq.org/aws/about). Look for the measurement date. OpenAQ archives daily files after roughly 72 hours. The app checks the last 14 days for a comparison and looks back an additional 16 days for earlier inputs. A regional estimate uses modeled inputs. It is a separate route from the station observations.
+**Anywhere in India** uses the current hour in India. Fetching retrieves seven regional inputs from [CAMS via Open-Meteo](https://open-meteo.com/en/docs/air-quality-api). The request excludes provider PM2.5. Prediction runs a 96-tree gradient boosting regressor in the browser. For a nearby monitor with sufficient earlier reports, a second model estimates the adjustment to its historical profile. The chart compares predictions with delayed [OpenAQ reports](https://docs.openaq.org/aws/about) at matching locations and hours. Hover, tap or use arrow keys to inspect hourly values and absolute error.
+
+**Pune stations** uses the last complete regional day or a qualifying archived day from one of four stations. Fetching and scoring are separate here too. The app chooses the daily model based on the available readings.
+
+Choose **Manual entry** to start without a provider, or **Edit manually** to change fetched inputs. Editing clears the previous result. Press **Predict PM2.5** to score the new values. Manual hourly scenarios skip station comparisons. **Restore fetched values** brings back the untouched inputs. For daily examples and sliders, select **Pune stations → Manual entry**.
+
+## Upload CSV
+
+Use measured PM10 at an Indian station, select one of four studied Pune stations, or learn from your own station history. PM2.5 is optional for the two pretrained methods. Private training needs 60 earlier complete labeled days per site, with separate predictions and error checks for each site. Switch between stations in the chart and check predictions against known readings. The export keeps the observations and adds estimates, ranges, model names, status and reasons. Files stay in the browser. No API key or sign-in is required.
+
+## Inspect a prediction
+
+Expand **How this prediction was calculated** for the baseline, the combined adjustments and the final estimate. For boosted models, select any tree to see the actual input checks and its signed adjustment. Each tree output already includes the learning rate. The monitor model starts with its historical profile and adds a learned correction. Private ridge predictions show how the standardized inputs adjust the station’s earlier mean.
+
+[Browser timing](frontend/src/computation.js) uses the performance clock around the tree evaluation that produced the displayed number. If a single run falls within one clock tick, the app reports a labeled mean of 512 repeat evaluations of the same inputs. If no measurable interval is available, the app says so. Local ridge timings include the per-row fit. CSV batch time includes validation and scoring. Network transfers, history retrieval and rendering are separate. Timings vary by browser, hardware and load.
 
 Station gap filling reconstructs a finished day. The hourly model uses CAMS Global inputs at roughly 45 km resolution. Local pollution spikes can be missed. The current hour has no matching real-time observation in this archive. [CPCB concentration bands](https://airquality.cpcb.gov.in/ccr_docs/About_AQI.pdf) provide context for one pollutant. Official AQI requires other information.
 

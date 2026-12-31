@@ -1,3 +1,4 @@
+import { measureModel, remember } from "./computation.js";
 import Papa from "papaparse";
 export const fields = {
   pm10: ["PM₁₀", "µg/m³", 300],
@@ -83,7 +84,12 @@ export function estimate(study, site, date, inputs, source = "station") {
   const name = (
     source === "grid" ? ["grid"] : ["full", "particle", "gas"]
   ).find((k) => study.models[k].required.every((f) => Object.hasOwn(v, f)));
-  if (!name) fail("Provide PM₁₀ or all three other readings.");
+  if (!name)
+    fail(
+      source === "grid"
+        ? "Enter all four daily regional readings."
+        : "Provide PM₁₀ or all three other readings.",
+    );
   const m = study.models[name];
   const phase = ((Number(date.slice(5, 7)) - 1) * Math.PI) / 6;
   v.sine = Math.sin(phase);
@@ -92,27 +98,23 @@ export function estimate(study, site, date, inputs, source = "station") {
   return score(m, v, name);
 }
 export function score(m, v, name) {
-  const x = m.order.map((k) => v[k]);
-  let y = m.bias;
-  if (m.type === "ridge") m.weights.forEach((w, i) => (y += w * x[i]));
-  else
-    for (let t of m.trees) {
-      while (Array.isArray(t)) t = t[Math.fround(x[t[0]]) <= t[1] ? 2 : 3];
-      y += t;
-    }
-  y = Math.max(0, y);
+  const run = measureModel(m, v),
+    y = run.estimate;
   const radius = m.radius * (y + 15);
   if (!Number.isFinite(y + radius)) fail("Could not score these inputs.");
-  return {
-    outside: m.required.filter(
-      (k) => v[k] < m.domain[k][0] || v[k] > m.domain[k][1],
-    ),
-    estimate: y,
-    model: name,
-    lower: Math.max(0, y - radius),
-    upper: y + radius,
-    unit,
-  };
+  return remember(
+    {
+      outside: m.required.filter(
+        (k) => v[k] < m.domain[k][0] || v[k] > m.domain[k][1],
+      ),
+      estimate: y,
+      model: name,
+      lower: Math.max(0, y - radius),
+      upper: y + radius,
+      unit,
+    },
+    run,
+  );
 }
 
 export async function get(url, signal) {
@@ -157,9 +159,7 @@ export async function liveGrid(study, site, signal) {
   const inputs = Object.fromEntries(
     study.gridKeys.map((k) => [k, mean(k.slice(5))]),
   );
-  const result = estimate(study, site, date, inputs, "grid");
   return {
-    result,
     inputs,
     date,
     site,
@@ -259,8 +259,7 @@ export async function liveStation(study, site, signal, nearby = null) {
         !["o3", "temperature", "relativehumidity"].every((k) => k in inputs)
       )
         continue;
-      const result = estimate(study, site, date, inputs);
-      return { result, site, date, inputs, reference: pm25, source: "archive" };
+      return { site, date, inputs, reference: pm25, source: "archive" };
     }
   }
   fail(

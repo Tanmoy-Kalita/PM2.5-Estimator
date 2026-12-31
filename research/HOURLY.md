@@ -6,7 +6,7 @@ This report evaluates the regional model. The [station history study](PEAKS.md) 
 
 ## What the live number represents
 
-Choose **Live data → Anywhere in India**, search for a place or enter latitude and longitude. AirRecover estimates the current Indian clock hour. The browser requests PM10, nitrogen dioxide, sulphur dioxide, carbon monoxide, ozone, aerosol optical depth and dust from [CAMS Global via Open-Meteo](https://open-meteo.com/en/docs/air-quality-api). Dust and the five other concentrations use µg/m³. Aerosol optical depth is dimensionless.
+Choose **Live Data → Anywhere in India**, search for a place or enter latitude and longitude. Select **Fetch Live Data** to retrieve the inputs. Select **Predict PM2.5** to score the hour shown. Open the calculation panel to inspect tree paths and model time. The browser requests PM10, nitrogen dioxide, sulphur dioxide, carbon monoxide, ozone, aerosol optical depth and dust from [CAMS Global via Open-Meteo](https://open-meteo.com/en/docs/air-quality-api). Dust and the five other concentrations use µg/m³. Aerosol optical depth is dimensionless.
 
 AirRecover adds cyclic hour and month and evaluates 96 shallow gradient boosting trees locally. The India-wide request omits PM2.5 entirely. Offline experiments retrieve the provider's PM2.5 solely to compare errors. The app never substitutes it for a failed estimate. Regional inputs have approximately 45 km grid spacing and a native three-hour cadence. Hourly fields can be interpolated. Nearby searches can share inputs and predictions. PM10 includes fine particles. The atmospheric fields share underlying physics, so we cannot assume independence from all processes inside the provider's model.
 

@@ -18,9 +18,7 @@ import {
   LoaderCircle,
   MapPin,
   Radio,
-  RefreshCw,
   RotateCcw,
-  SlidersHorizontal,
   SunMedium,
   Thermometer,
   Upload,
@@ -54,6 +52,8 @@ import { LiveHistory, FileHistory } from "./History";
 import { additional, localColumns, otherBatch, transfer } from "./india";
 let national, hourly, monitors;
 import "./public.css";
+import { ModelRun, EditButton, EditFields, Predict } from "./ModelRun";
+import { timing } from "./computation";
 const github = "https://github.com/Tanmoy-Kalita/PM2.5-Estimator";
 const labels = ["Typical", "Low", "Elevated", "Peak"];
 const icons = [Wind, SunMedium, Droplets, Thermometer];
@@ -189,12 +189,13 @@ function Manual({ record, setRecord, error }) {
     </>
   );
 }
-function Live({ onRecord }) {
+function Live({ onRecord, onReady }) {
   const [site, setSite] = useState(study.samples[0].site),
     [kind, setKind] = useState("grid"),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [data, setData] = useState(null);
+    [data, setData] = useState(null),
+    [draft, setDraft] = useState(null);
   const ctrl = useRef();
   useEffect(() => () => ctrl.current?.abort(), []);
   function clear() {
@@ -202,6 +203,8 @@ function Live({ onRecord }) {
     setBusy(false);
     setError("");
     setData(null);
+    setDraft(null);
+    onReady(false);
     onRecord(null);
   }
   async function load() {
@@ -217,8 +220,8 @@ function Live({ onRecord }) {
         c.signal,
       );
       if (!c.signal.aborted) {
-        setData({ ...d, now: new Date().toLocaleTimeString() });
-        onRecord(d);
+        setData(d);
+        onReady(true);
       }
     } catch (e) {
       if (c.signal.reason === "timeout")
@@ -234,66 +237,134 @@ function Live({ onRecord }) {
       if (c === ctrl.current) setBusy(false);
     }
   }
+  function revise(record) {
+    setError("");
+    onRecord(null);
+    onReady(!!(record || data));
+    setDraft(record);
+  }
+  function predict() {
+    const current = draft ?? data;
+    setError("");
+    try {
+      const { site, date, inputs, source } = current;
+      const result = estimate(
+        study,
+        site,
+        date,
+        inputs,
+        source === "grid" ? "grid" : "station",
+      );
+      onRecord({ ...current, result, scenario: !!draft });
+    } catch (e) {
+      onRecord(null);
+      setError(e.message);
+    }
+  }
   return (
     <div className="feed">
-      <div className="formgrid">
-        <Station
-          value={site}
-          onChange={(v) => {
-            clear();
-            setSite(v);
-          }}
-        />
-        <label>
-          Data source
-          <select
-            value={kind}
-            onChange={(e) => {
-              clear();
-              setKind(e.target.value);
-            }}
-          >
-            <option value="grid">Open-Meteo · CAMS</option>
-            <option value="archive">OpenAQ · station</option>
-          </select>
-        </label>
-      </div>
-      <p>
-        {kind === "grid"
-          ? "Fetch yesterday’s regional air model for Pune. The estimator uses four modeled pollutants to approximate the daily reading at your station."
-          : "Fetch this station’s latest complete day from the OpenAQ archive. Readings are published about three days after the day ends."}
-      </p>
-      <button className="primary" disabled={busy} onClick={load}>
-        {busy ? <LoaderCircle className="spin" /> : <RefreshCw />}
-        {busy
-          ? "Fetching readings…"
-          : data
-            ? "Refresh data"
-            : "Fetch & estimate"}
-      </button>
-      {error && <Alert>{error}</Alert>}
-      {data && (
+      {!draft && (
         <>
-          <div className="source-line">
-            <Clock3 />
-            {datestr(data.date)} IST · fetched at {data.now} local
+          <div className="formgrid">
+            <Station
+              value={site}
+              onChange={(v) => {
+                clear();
+                setSite(v);
+              }}
+            />
+            <label>
+              Data source
+              <select
+                value={kind}
+                onChange={(e) => {
+                  clear();
+                  setKind(e.target.value);
+                }}
+              >
+                <option value="grid">Open-Meteo · CAMS</option>
+                <option value="archive">OpenAQ · station</option>
+              </select>
+            </label>
           </div>
-          <div className="summarygrid">
-            {Object.entries(data.inputs).map(([k, v]) => (
-              <span key={k}>
-                {fields[k][0]}
-                <strong>
-                  {fmt(v)} {fields[k][1]}
-                </strong>
-              </span>
-            ))}
-          </div>
+          <p>
+            {kind === "grid"
+              ? "Fetch yesterday’s regional air model for Pune. The estimator uses four modeled pollutants to approximate the daily reading at your station."
+              : "Fetch this station’s latest complete day from the OpenAQ archive. Readings are published about three days after the day ends."}
+          </p>
+          <button
+            className={"primary fetch" + (data ? " fetched" : "")}
+            disabled={busy}
+            onClick={load}
+          >
+            {busy ? <LoaderCircle className="spin" /> : <ArrowDownToLine />}
+            {busy ? "Fetching readings…" : "Fetch Live Data"}
+          </button>
         </>
       )}
+      {data && (!draft || draft.source === "grid") && (
+        <div className="source-line">
+          <Clock3 />
+          {study.stations[data.site]} · {datestr(data.date)} IST
+        </div>
+      )}
+      <div className="editLine">
+        <b>
+          {draft ? "Manual inputs" : data ? "Daily averages" : "Model inputs"}
+        </b>
+        <EditButton
+          editing={!!draft}
+          disabled={busy}
+          loaded={!!data}
+          onClick={() =>
+            revise(
+              draft ? null : data ? { ...data, reference: null } : sample(0),
+            )
+          }
+        />
+      </div>
+      {draft ? (
+        draft.source === "grid" ? (
+          <>
+            <EditFields
+              labels={Object.fromEntries(
+                study.gridKeys.map((k) => [k, fields[k][0]]),
+              )}
+              values={draft.inputs}
+              units={(k) => fields[k][1]}
+              onChange={(inputs) => revise({ ...draft, inputs })}
+            />
+            <p>
+              Manual scenario using daily regional readings. All four inputs are
+              required.
+            </p>
+          </>
+        ) : (
+          <Manual record={draft} setRecord={revise} />
+        )
+      ) : data ? (
+        <div className="summarygrid">
+          {Object.entries(data.inputs).map(([k, v]) => (
+            <span key={k}>
+              {fields[k][0]}
+              <strong>
+                {v} {fields[k][1]}
+              </strong>
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p className="context">
+          Fetch a complete day of readings or enter daily averages manually.
+        </p>
+      )}
+      {error && <Alert>{error}</Alert>}
+      <Predict onClick={predict} disabled={busy || (!data && !draft)} />
     </div>
   );
 }
 function Csv({ onRecord, onSeries }) {
+  const [duration, setDuration] = useState(null);
   const [route, setRoute] = useState("india");
   const [explicit, setExplicit] = useState(false);
   const local = route === "local";
@@ -407,10 +478,12 @@ function Csv({ onRecord, onSeries }) {
           ]),
       );
       const mapped = { ...file, map };
+      const started = performance.now();
       const result =
         route === "pune"
           ? batch(study, mapped, site)
           : otherBatch(study, national, mapped, local);
+      setDuration(performance.now() - started);
       setRows(result);
       const first =
         (route !== "pune" &&
@@ -597,6 +670,10 @@ function Csv({ onRecord, onSeries }) {
               {local ? "without estimates" : "skipped"}
             </b>
           </p>
+          <div className="runMeta">
+            Batch processing · {timing(duration)} · Includes validation and
+            scoring
+          </div>
           {!!refs.length && (
             <button className="text" onClick={() => setReveal(!reveal)}>
               {reveal ? <EyeOff /> : <Eye />}
@@ -697,7 +774,7 @@ const impacts = [
   "Prolonged exposure may cause respiratory illness.",
   "Even healthy people may experience respiratory effects.",
 ];
-function Result({ row, regional }) {
+function Result({ row, regional, ready, mode }) {
   const [show, setShow] = useState(false);
   const r = row?.result,
     level = r ? band(r.estimate) : 0;
@@ -709,10 +786,21 @@ function Result({ row, regional }) {
         <Wind />
         <h2>{regional ? "Hourly PM2.5 prediction" : "Daily PM2.5 estimate"}</h2>
         <p>
-          {regional
-            ? "Search India to predict this hour and compare with a nearby monitor."
-            : "Results appear here once the required readings are available."}
+          {mode === 2
+            ? "Upload a CSV and estimate its rows to inspect a prediction."
+            : ready
+              ? "Review the inputs, then select Predict PM2.5 to run the model."
+              : "Fetch live data or enter readings manually to get started."}
         </p>
+        {mode === 1 && (
+          <span className="emptyModel">
+            <Layers /> Gradient boosting ·{" "}
+            {regional
+              ? hourly.model.trees.length
+              : study.models.full.trees.length}{" "}
+            trees
+          </span>
+        )}
       </div>
     );
   const studyResult = study.results[r.model];
@@ -725,7 +813,7 @@ function Result({ row, regional }) {
         <div className="resulthead">
           <span>
             <Gauge />
-            Daily PM2.5 estimate
+            {row.scenario ? "Manual daily estimate" : "Daily PM2.5 estimate"}
           </span>
           <span className="tag">
             <i />
@@ -825,6 +913,7 @@ function Result({ row, regional }) {
             )}
           </>
         )}
+        <ModelRun result={r} />
         {known && (
           <button className="reveal" onClick={() => setShow(!show)}>
             {show ? <EyeOff /> : <Eye />}
@@ -1170,9 +1259,15 @@ function App() {
   const [match, setMatch] = useState(null),
     [series, setSeries] = useState(null);
   const [area, setArea] = useState("india");
-  const [mode, setMode] = useState(0),
-    [manual, setManual] = useState(() => sample(0)),
-    [external, setExternal] = useState(null);
+  const [mode, setMode] = useState(1),
+    [ready, setReady] = useState(false),
+    [row, setExternal] = useState(null);
+  function resetMode() {
+    setReady(false);
+    setExternal(null);
+    setMatch(null);
+    setSeries(null);
+  }
   const [report, setReport] = useState(location.hash === "#study");
   useEffect(() => {
     const handle = () => {
@@ -1182,19 +1277,10 @@ function App() {
     window.addEventListener("hashchange", handle);
     return () => window.removeEventListener("hashchange", handle);
   }, []);
-  let row = external,
-    error = "";
-  if (!mode) {
-    try {
-      row = {
-        ...manual,
-        result: estimate(study, manual.site, manual.date, manual.inputs),
-      };
-    } catch (e) {
-      error = e.message;
-      row = null;
-    }
-  }
+  useEffect(() => {
+    if (row && mode === 1 && window.matchMedia("(max-width: 760px)").matches)
+      document.querySelector(".result")?.scrollIntoView({ block: "start" });
+  }, [row, mode]);
   const model = row?.result?.model;
   const regional = mode === 1 && area === "india";
   const local = model === "local";
@@ -1225,7 +1311,7 @@ function App() {
             <MapPin />
             {report
               ? "India · Model study"
-              : mode === 0
+              : mode === 2
                 ? "India · Daily estimates"
                 : "India"}
           </div>
@@ -1249,17 +1335,16 @@ function App() {
             <section className="card control">
               <div className="tabs">
                 {[
-                  [SlidersHorizontal, "Manual"],
-                  [Radio, "Live data"],
+                  [Radio, "Live Data"],
                   [Upload, "Upload CSV"],
                 ].map(([Icon, label], i) => (
                   <button
                     key={i}
-                    aria-pressed={i === mode}
+                    aria-pressed={i + 1 === mode}
                     onClick={() => {
-                      if (mode !== i) {
-                        setMode(i);
-                        setExternal(null);
+                      if (mode !== i + 1) {
+                        resetMode();
+                        setMode(i + 1);
                       }
                     }}
                   >
@@ -1268,9 +1353,7 @@ function App() {
                   </button>
                 ))}
               </div>
-              {mode === 0 ? (
-                <Manual record={manual} setRecord={setManual} error={error} />
-              ) : mode === 1 ? (
+              {mode === 1 ? (
                 <>
                   <div className="toggle">
                     {["india", "pune"].map((s) => (
@@ -1279,7 +1362,7 @@ function App() {
                         aria-pressed={area === s}
                         onClick={() => {
                           if (area !== s) {
-                            setExternal(null);
+                            resetMode();
                             setArea(s);
                           }
                         }}
@@ -1293,9 +1376,10 @@ function App() {
                       hourly={hourly}
                       monitors={monitors}
                       onRecord={setExternal}
+                      onReady={setReady}
                     />
                   ) : (
-                    <Live onRecord={setExternal} />
+                    <Live onRecord={setExternal} onReady={setReady} />
                   )}
                 </>
               ) : (
@@ -1312,6 +1396,8 @@ function App() {
             ) : (
               <Result
                 regional={regional}
+                ready={ready}
+                mode={mode}
                 key={
                   mode +
                   "-" +
@@ -1327,7 +1413,9 @@ function App() {
               />
             )}
           </div>
-          {regional && row && <LiveHistory row={row} match={match} />}
+          {regional && row && !row.scenario && (
+            <LiveHistory row={row} match={match} />
+          )}
           {mode === 2 && series && (
             <FileHistory series={series} study={study} />
           )}
@@ -1340,7 +1428,7 @@ function App() {
                   ? "AirRecover predicts PM₂.₅ from seven atmospheric inputs on the CAMS grid, plus hour and month. At a monitor with enough history, a second model adjusts its past pattern for current conditions. New readings are used for comparison once published."
                   : mode === 2
                     ? "Use the India model with daily PM₁₀, learn from your own station history, or use the four Pune station models. Original measurements stay in your export."
-                    : "When a PM₂.₅ sensor goes offline, other instruments may still report. These presets use four Pune stations. Choose Live data for any Indian location or Upload CSV for your own station."}
+                    : "When a PM₂.₅ sensor goes offline, other instruments may still report. Fetch a completed day for a Pune station or try a manual example. Choose Anywhere in India for an hourly estimate."}
               </p>
               <div className="pipeline">
                 {[

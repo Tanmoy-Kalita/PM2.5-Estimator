@@ -53,8 +53,16 @@ def check(p, width):
         assert abs(value() - y["estimate"]) <= 0.050001
 
     snap("estimate")
+    click("Pune stations")
+    click("Manual entry")
+
+    def predict():
+        assert not page.locator(".value").count()
+        click("Predict PM2.5")
+
     for i, label in enumerate(["Typical", "Low", "Elevated", "Peak"]):
         click(label)
+        predict()
         valid(D["samples"][i])
         click("Reveal measured value")
         see("Measured ")
@@ -66,8 +74,10 @@ def check(p, width):
         f = page.locator("#" + k)
         for bound in D["limits"][k]:
             f.fill(str(bound))
+            predict()
             assert value() >= 0
         f.fill(str(D["limits"][k][1] + 1))
+        predict()
         expect(page.locator(".alert")).to_be_visible()
         click("Reset inputs")
         slider = page.locator("label:has(#" + k + ") + input")
@@ -75,27 +85,35 @@ def check(p, width):
         slider.press("ArrowLeft")
         assert old != slider.input_value()
     click("Reset inputs")
+    predict()
     for v in ["10", "20", "-10", "-20"]:
         page.get_by_label("Sensitivity change").select_option(v)
         for bar in page.locator(".bars").all():
             bar.hover()
             assert bar.get_attribute("title")
     page.locator("#pm10").fill("")
+    predict()
     assert value() > 0
     page.locator("#o3").fill("")
+    predict()
     see("Provide PM")
     page.locator("#pm10").fill("0")
+    predict()
     assert value() >= 0
     page.locator("#pm10").fill("-1")
+    predict()
     expect(page.locator(".alert")).to_be_visible()
     click("Reset inputs")
     page.locator("input[type=date]").fill("2099-01-01")
+    predict()
     see("completed day")
     page.locator("input[type=date]").fill("2025-07-01")
     for site in D["stations"]:
         page.locator("select").first.select_option(site)
+        predict()
         assert value() > 0
     click("Reset inputs")
+    predict()
     page.get_by_text("Explore the five-fold study").click()
     expect(page.locator(".report")).to_be_visible()
     for model, r in D["results"].items():
@@ -106,7 +124,7 @@ def check(p, width):
                 " ± ".join(f"{v:.2f}" for v in stats[k])
             )
             expect(page.locator(".best")).to_contain_text(f"{stats['test'][k]:.2f}")
-    for details in page.locator("summary").all():
+    for details in page.locator(".report summary").all():
         details.click()
     snap("study")
     page.get_by_role("link", name="Estimator", exact=True).click()
@@ -175,24 +193,34 @@ def check(p, width):
             click("Export results")
         assert len(e.value.path().read_text().splitlines()) == 10001
     assert not [x for x in calls[before:] if x.startswith("http")], calls[before:]
-    click("Live data")
+    click("Live Data")
     click("Pune stations")
     page.locator(".feed select").first.select_option("3409439")
     for feed in ["grid", "archive"]:
         page.locator(".feed select").last.select_option(feed)
-        click("Fetch & estimate")
+        click("Fetch Live Data")
         page.locator(".feed .summarygrid,.alert").first.wait_for(timeout=32000)
         print(width, feed, page.locator(".feed").inner_text()[-270:], flush=True)
         assert (
             not page.locator(".alert").count() or page.locator(".summarygrid").count()
         ), page.locator(".alert").first.inner_text()
+        predict()
+        see("80 trees")
         assert value() >= 0
         if page.locator(".reveal").count():
             page.locator(".reveal").click()
         if feed == "grid":
-            click("Refresh data")
+            click("Fetch Live Data")
             page.locator(".feed .summarygrid").wait_for(timeout=30000)
+            predict()
         snap(feed)
+        click("Edit manually")
+        page.locator(".editFields input,.reading input[type=number]").first.fill("110")
+        predict()
+        assert value() >= 0 and not page.locator(".reveal").count()
+        click("Restore fetched values")
+        predict()
+        assert value() >= 0
     if width == 390:
         for site in D["stations"]:
             if site == "3409439":
@@ -200,11 +228,12 @@ def check(p, width):
             page.locator(".feed select").first.select_option(site)
             for feed in ["archive", "grid"]:
                 page.locator(".feed select").last.select_option(feed)
-                click("Fetch & estimate")
+                click("Fetch Live Data")
                 page.locator(".feed .summarygrid,.alert").first.wait_for(timeout=32000)
                 assert page.locator(".feed .summarygrid").count(), page.locator(
                     ".feed"
                 ).inner_text()
+                predict()
                 print(D["stations"][site], feed, value(), flush=True)
                 fits()
     assert not errors, errors
@@ -212,13 +241,14 @@ def check(p, width):
     # Deliberately incomplete responses must leave the interface usable.
     page.route("**/v1/air-quality?*", lambda route: route.fulfill(json={"hourly": {}}))
     page.locator(".feed select").last.select_option("grid")
-    click("Fetch & estimate")
+    click("Fetch Live Data")
     see("No complete local day")
     page.unroute("**/v1/air-quality?*")
     page.route("**/v1/air-quality?*", lambda route: route.fulfill(status=429, body=""))
-    click("Fetch & estimate")
+    click("Fetch Live Data")
     see("Source unavailable")
-    click("Manual")
+    click("Manual entry")
+    predict()
     valid(D["samples"][0])
     page.close()
 

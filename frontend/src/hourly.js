@@ -6,7 +6,7 @@ import {
   earlier,
 } from "./station.js";
 import Papa from "papaparse";
-import { dayAgo, get, score, unit } from "./inference.js";
+import { get, score, unit } from "./inference.js";
 
 export const signals = {
   pm10: "PM₁₀",
@@ -76,7 +76,7 @@ export function hourVector(stamp, x) {
   };
 }
 
-async function forecasts(model, point, from, to, signal) {
+async function forecasts(point, from, to, signal) {
   // Never request provider PM2.5. The benchmark is computed offline.
   const q = new URLSearchParams({
     latitude: point.lat,
@@ -124,25 +124,22 @@ async function forecasts(model, point, from, to, signal) {
       out.set(stamp, {
         stamp,
         inputs,
-        result: predictHour(model, stamp, inputs),
       });
   });
   return out;
 }
 
-export async function regional(point, signal, model, monitors) {
+export async function fetchRegional(point, signal, monitors) {
   const stamp = istHour(),
     date = stamp.slice(0, 10),
-    day = dayAgo();
-  const hours = await forecasts(model, point, day, date, signal);
+    day = earlier(date, 1);
+  const hours = await forecasts(point, day, date, signal);
   const current = hours.get(stamp);
   if (!current)
     fail("Inputs for the current hour are unavailable. Try again later.");
-  const values = Array.from(
-    { length: 24 },
-    (_, hour) => hours.get(day + "T" + pad(hour) + ":00")?.result.estimate,
+  const yesterday = Array.from({ length: 24 }, (_, i) =>
+    hours.get(day + "T" + pad(i) + ":00"),
   );
-  const complete = values.every(Number.isFinite);
   return {
     ...current,
     point,
@@ -151,9 +148,26 @@ export async function regional(point, signal, model, monitors) {
     time: stamp.slice(11),
     source: "regional",
     candidates: nearby(monitors, point),
-    values: complete ? values : null,
     day,
-    mean: complete ? values.reduce((a, b) => a + b, 0) / 24 : null,
+    yesterday,
+  };
+}
+export function predictRegional(model, snapshot, scenario = null) {
+  const { yesterday, ...base } = snapshot;
+  const inputs = scenario ?? base.inputs;
+  const result = predictHour(model, base.stamp, inputs);
+  const values =
+    !scenario && yesterday?.every(Boolean)
+      ? yesterday.map((h) => predictHour(model, h.stamp, h.inputs).estimate)
+      : null;
+  return {
+    ...base,
+    inputs,
+    result,
+    scenario: !!scenario,
+    candidates: scenario ? [] : base.candidates,
+    values,
+    mean: values ? values.reduce((a, b) => a + b, 0) / 24 : null,
   };
 }
 
@@ -332,13 +346,7 @@ export async function stationCheck(
         [date, today].flatMap((d) => offsets.map((n) => earlier(d, n))),
       ),
     ];
-    const grid = await forecasts(
-      model,
-      point,
-      earlier(date, 16),
-      today,
-      signal,
-    );
+    const grid = await forecasts(point, earlier(date, 16), today, signal);
     const history = new Map();
     if (local)
       await Promise.all(
@@ -375,14 +383,18 @@ export async function stationCheck(
     for (const [time, base] of grid) {
       if (!time.startsWith(date + "T")) continue;
       const prediction = estimateAtStation(local, site, base, history);
-      output.set(time, { result: prediction ?? base.result });
+      const regional = predictHour(model, time, base.inputs);
+      output.set(time, {
+        result: prediction ?? regional,
+        regional: regional.estimate,
+      });
     }
     const result = compareHours(observations, output);
     if (result) {
       const current = estimateAtStation(local, site, grid.get(stamp), history);
       const pairs = result.pairs.map((p) => ({
         ...p,
-        regional: grid.get(p.stamp).result.estimate,
+        regional: output.get(p.stamp).regional,
         sources: output.get(p.stamp).result.sources ?? [],
       }));
       return {

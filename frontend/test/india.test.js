@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseCsv } from "../src/inference.js";
 import { otherBatch, localColumns, places } from "../src/india.js";
-import { nearby, regional } from "../src/hourly.js";
+import { nearby, fetchRegional } from "../src/hourly.js";
 const data = (name) =>
   JSON.parse(
     readFileSync(new URL("../public/" + name + ".json", import.meta.url)),
@@ -86,5 +86,5 @@ test("India coordinate and feed checks", async (t) => {
       current: { time: "2020-02-20T01:30", pm2_5: 60 },
     }),
   }));
-  await assert.rejects(regional({ lat: 26, lon: 91 }), /invalid/);
+  await assert.rejects(fetchRegional({ lat: 26, lon: 91 }), /invalid/);
 });

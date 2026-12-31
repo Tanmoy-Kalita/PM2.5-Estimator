@@ -41,10 +41,19 @@ def check(browser, width):
     def see(s):
         expect(page.locator("body")).to_contain_text(s)
 
-    click("Live data")
+    assert page.locator(".tabs button").all_inner_texts() == ["Live Data", "Upload CSV"]
+    click("Live Data")
+    predict = page.get_by_role("button", name="Predict PM2.5", exact=True)
+    expect(predict).to_be_disabled()
+    snap("start")
+    click("Manual entry")
+    assert page.locator(".editFields input").count() == 7
+    predict.click()
+    see("Enter a number")
+    click("Back to live data")
     q = page.get_by_role("searchbox")
     q.fill("0,0")
-    click("Find location")
+    click("Fetch Live Data")
     see("Enter latitude")
     for name in (
         ["Guwahati", "Delhi", "Bengaluru", "34.16504, 77.58402"]
@@ -56,11 +65,41 @@ def check(browser, width):
             click(name)
         else:
             q.fill(name)
-            click("Find location")
-        page.locator(".matches button,.region,.alert").first.wait_for()
+        click("Fetch Live Data")
+        page.locator(".matches button,.features,.alert").first.wait_for()
         if page.locator(".matches button").count():
             page.locator(".matches button").first.click()
+        page.locator(".features").wait_for()
+        assert not page.locator(".value,.timeline,.modelRun").count()
+        expect(predict).to_be_enabled()
+        if name == "Guwahati":
+            snap("fetched")
+            click("Edit manually")
+            fields = page.locator(".editFields input")
+            for i in range(7):
+                el = fields.nth(i)
+                assert el.input_value()
+            fields.first.fill("-1")
+            predict.click()
+            see("must be between")
+            fields.first.fill("0")
+            predict.click()
+            see("Manual scenario")
+            assert not page.locator(".stationHistory,.timeline").count()
+            fields.first.fill("100")
+            assert not page.locator(".value").count()
+            predict.click()
+            assert float(page.locator(".value strong").inner_text()) >= 0
+            snap("modified")
+            click("Restore fetched values")
+            assert not page.locator(".value").count()
+        predict.click()
         page.locator(".region").wait_for()
+        see("Gradient boosting regressor")
+        run = page.locator(".modelRun").first
+        print("Model", run.locator(".runTitle").inner_text(), flush=True)
+        assert run.locator(".runTime").inner_text().startswith("Model time · ")
+        expect(run.locator(".runMeta")).to_contain_text("96 trees")
         page.get_by_role("slider", name="Inspect timeline").wait_for()
         print(width, name, page.locator(".region .value").inner_text(), flush=True)
         assert float(page.locator(".region .value strong").inner_text()) >= 0
@@ -77,7 +116,27 @@ def check(browser, width):
             )
         if name == "Guwahati":
             see("Prediction vs station report")
-            page.locator(".stationNow strong").wait_for()
+            page.locator(".stationNow .between strong").wait_for()
+            see("Residual gradient boosting")
+            for j, ex in enumerate(page.locator(".modelRun").all()):
+                ex.locator("summary").click()
+                tree = ex.locator("select")
+                assert tree.locator("option").count() == 96
+                ex.get_by_role("button", name="Next tree").click()
+                expect(tree).to_have_value("1")
+                ex.get_by_role("button", name="Previous tree").click()
+                expect(tree).to_have_value("0")
+                tree.select_option("95")
+                expect(ex.locator(".leaf")).to_contain_text("Tree 96")
+                assert len(ex.locator("li").all()) > 0
+                nums = [
+                    float(x.split()[0].replace("−", "-"))
+                    for x in ex.locator("dd").all_inner_texts()
+                ]
+                assert abs(sum(nums[:-1]) - nums[-1]) < 0.002
+                if j == 0:
+                    snap("explain")
+                ex.locator("summary").click()
             page.locator(".sourceDates summary").click()
             see("History used")
             page.locator(".sourceDates summary").click()
@@ -130,7 +189,10 @@ def check(browser, width):
             see("18.04")
             snap("hourly")
             page.get_by_role("link", name="Estimator", exact=True).click()
-            click("Refresh location")
+            click("Fetch Live Data")
+            page.locator(".features").wait_for()
+            assert not page.locator(".region").count()
+            predict.click()
             page.locator(".region").wait_for()
         elif name.startswith("34"):
             see("34.1650")
@@ -138,7 +200,7 @@ def check(browser, width):
             assert page.locator(".matchedValues").count() == 0
     assert weather and all("pm2_5" not in link and "pm10" in link for link in weather)
     page.route("**/v1/air-quality?*", lambda r: r.fulfill(json={"current": {}}))
-    click("Refresh location")
+    click("Fetch Live Data")
     see("Missing or invalid")
     page.unroute("**/v1/air-quality?*")
     click("Upload CSV")
@@ -155,6 +217,8 @@ def check(browser, width):
     upload("station,date,pm10,pm25\nGuwahati,2026-11-02,95,\nPatna,2026-10-01,140,60")
     click("Estimate rows")
     see("2 estimated")
+    see("Batch processing")
+    see("80 trees")
     see("India PM₁₀ model")
     click("Check against 1 known reading")
     see("File MAE")
@@ -172,6 +236,9 @@ def check(browser, width):
     click("Estimate rows")
     see("25 estimated")
     see("Local ridge regression")
+    expect(page.locator(".runTitle")).to_contain_text("Ridge regression")
+    page.locator(".modelRun summary").click()
+    see("Weighted inputs")
     click("Check against 24 known readings")
     see("File MAE")
     expect(page.locator(".timeline")).to_contain_text("24 matched")
