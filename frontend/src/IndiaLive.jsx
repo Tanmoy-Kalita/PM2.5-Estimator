@@ -1,3 +1,4 @@
+import { comparisonLabel } from "./extreme.js";
 import React, { useState, useRef, useEffect } from "react";
 import {
   Download,
@@ -66,6 +67,18 @@ function WeatherReadings({ values: w }) {
         The inversion indicator compares air at 80 m and 2 m. A positive value
         suggests warmer air above the surface, which can limit mixing. These are
         GFS model values.
+        {Number.isFinite(w.built) && (
+          <>
+            {" "}
+            The surrounding area is roughly {fmt(w.built / 9, 0)}% built up,{" "}
+            {fmt(w.crop / 9, 0)}% cropland and {fmt(w.trees / 9, 0)}% tree
+            cover. These are sample estimates across about 12 km from{" "}
+            <a href="https://esa-worldcover.org/en/data-access">
+              ESA WorldCover 2021
+            </a>
+            . Land cover is shown for context.
+          </>
+        )}
       </p>
     </details>
   );
@@ -116,7 +129,7 @@ export default function IndiaLive({ hourly, monitors, onRecord, onReady }) {
         point,
         c.signal,
         monitors.stations,
-        !!hourly.model.enhanced,
+        hourly.extreme || !!hourly.model.enhanced,
       );
       if (!c.signal.aborted) {
         setLoaded(data);
@@ -310,6 +323,26 @@ export default function IndiaLive({ hourly, monitors, onRecord, onReady }) {
             The model excludes provider PM₂.₅.
           </small>
           <WeatherReadings values={loaded.weather} />
+          {loaded.fires && (
+            <details className="weatherPanel firePanel">
+              <summary>
+                Nearby thermal hotspots{" "}
+                <small>{loaded.fires.count} detections within 100 km</small>
+              </summary>
+              <p className="context">
+                NOAA-20 VIIRS · 24 hours ending{" "}
+                {new Date(loaded.fires.asOf * 1000).toLocaleString("en-IN", {
+                  timeZone: "Asia/Kolkata",
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}{" "}
+                IST. These satellite detections can include industrial heat and
+                repeat observations. Smoke may travel in other directions. The
+                model does not use this count.{" "}
+                <a href="https://firms.modaps.eosdis.nasa.gov/">NASA FIRMS ↗</a>
+              </p>
+            </details>
+          )}
         </div>
       ) : (
         <p className="context">
@@ -563,7 +596,11 @@ export function StationHistory({ row, model, local, onMatch }) {
 export function RegionalResult({ row, hourly, comparison }) {
   const { result: r } = row;
   const enhanced = r.model === "weather",
-    report = enhanced ? hourly.weather.results : hourly.results;
+    report = r.updated
+      ? hourly.extreme.results
+      : enhanced
+        ? hourly.weather.results
+        : hourly.results;
   return (
     <div className="result region">
       <div className="view">
@@ -587,6 +624,36 @@ export function RegionalResult({ row, hourly, comparison }) {
         </small>
       </div>
       <div className="details">
+        {r.updated && (
+          <details
+            className={
+              "peakSignal" +
+              (Math.max(r.estimate, r.reference) > 100 ? " raised" : "")
+            }
+          >
+            <summary>
+              {comparisonLabel(r.estimate, r.reference)} {unit}
+            </summary>
+            <div className="between">
+              <span>Winter model</span>
+              <b>
+                {fmt(r.estimate)} {unit}
+              </b>
+            </div>
+            <div className="between">
+              <span>Earlier model</span>
+              <b>
+                {fmt(r.reference)} {unit}
+              </b>
+            </div>
+            <p>
+              Both use regional air and weather data. The winter model had
+              smaller average errors in December testing but missed more extreme
+              hours. Either model can miss a spike or overestimate pollution.
+              This comparison is experimental.
+            </p>
+          </details>
+        )}
         {comparison?.current && (
           <button
             className="stationJump"

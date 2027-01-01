@@ -11,6 +11,10 @@ export const weatherFields = {
   temperature_80m: ["Temperature at 80 m", "°C", -100, 70],
 };
 export const weatherLabels = {
+  built: "Built-up cover index",
+  crop: "Cropland index",
+  trees: "Tree cover index",
+  population: "Population index",
   ...Object.fromEntries(
     Object.entries(weatherFields).map(([k, [s]]) => [k, s]),
   ),

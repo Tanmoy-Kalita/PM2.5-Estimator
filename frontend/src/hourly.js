@@ -5,6 +5,7 @@ import {
   offsets,
   earlier,
 } from "./station.js";
+import { getLand, landAt, coolSeason, getFires } from "./extreme.js";
 import { fetchWeather, weatherAt } from "./weather.js";
 import Papa from "papaparse";
 import { get, score, unit } from "./inference.js";
@@ -133,14 +134,17 @@ async function forecasts(point, from, to, signal) {
 async function regionalInputs(point, from, to, signal, enhanced) {
   if (!enhanced) return forecasts(point, from, to, signal);
   const start = earlier(from, 1);
-  const [air, weather] = await Promise.all([
+  const [air, weather, bytes] = await Promise.all([
     forecasts(point, start, to, signal),
     fetchWeather(point, start, to, signal),
+    getLand(enhanced?.landHash),
   ]);
+  const context = landAt(bytes, point);
   if (weather)
     for (const [stamp, record] of air) {
       if (stamp.slice(0, 10) >= from)
         record.weather = weatherAt(point, stamp, air, weather);
+      if (record.weather && context) Object.assign(record.weather, context);
     }
   return air;
 }
@@ -148,7 +152,10 @@ export async function fetchRegional(point, signal, monitors, enhanced = false) {
   const stamp = istHour(),
     date = stamp.slice(0, 10),
     day = earlier(date, 1);
-  const hours = await regionalInputs(point, day, date, signal, enhanced);
+  const [hours, fires] = await Promise.all([
+    regionalInputs(point, day, date, signal, enhanced),
+    enhanced?.landHash ? getFires(point) : null,
+  ]);
   const current = hours.get(stamp);
   if (!current)
     fail("Inputs for the current hour are unavailable. Try again later.");
@@ -157,6 +164,7 @@ export async function fetchRegional(point, signal, monitors, enhanced = false) {
   );
   return {
     ...current,
+    fires,
     point,
     site: point.name,
     date,
@@ -171,10 +179,20 @@ export function scoreSnapshot(model, record) {
   if (!record.weather || !model.enhanced)
     return predictHour(model, record.stamp, record.inputs);
   const x = { ...record.weather, ...hourVector(record.stamp, record.inputs) };
-  const selected = model.enhanced;
+  const update =
+    coolSeason(record.stamp) &&
+    model.extreme?.model?.order.every((k) => Number.isFinite(x[k]))
+      ? model.extreme
+      : null;
+  const selected = update?.model || model.enhanced;
   if (!selected.order.every((k) => Number.isFinite(x[k])))
     throw Error("Incomplete weather inputs.");
-  return score(selected, x, "weather");
+  const result = score(selected, x, "weather");
+  if (update) {
+    result.updated = !!update.model;
+    result.reference = score(model.enhanced, x, "weather").estimate;
+  }
+  return result;
 }
 export function predictRegional(model, snapshot, scenario = null) {
   const { yesterday, ...base } = snapshot;
@@ -377,7 +395,7 @@ export async function stationCheck(
       earlier(date, 16),
       today,
       signal,
-      !!model.enhanced,
+      model.extreme || !!model.enhanced,
     );
     const history = new Map();
     if (local)

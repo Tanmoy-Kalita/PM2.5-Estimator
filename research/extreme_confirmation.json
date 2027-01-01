@@ -1,0 +1,130 @@
+{
+  "before": {
+    "all": {
+      "n": 3824,
+      "mae": 24.179104634278527,
+      "rmse": 34.79712232461071,
+      "bias": 9.187198277244434
+    },
+    "ordinary": {
+      "n": 2576,
+      "mae": 21.81378249849338,
+      "rmse": 29.790205381116795,
+      "bias": 18.78675182303454
+    },
+    "high": {
+      "n": 1248,
+      "mae": 29.061372119681202,
+      "rmse": 43.33977615444525,
+      "bias": -10.627264810860781,
+      "hits": 885,
+      "falseAlarms": 784
+    },
+    "severe": {
+      "n": 239,
+      "mae": 56.2976064959595,
+      "rmse": 77.87994991662877,
+      "bias": -52.42573607415932,
+      "hits": 37,
+      "falseAlarms": 290
+    }
+  },
+  "after": {
+    "all": {
+      "n": 3824,
+      "mae": 23.39251317146766,
+      "rmse": 31.523132018851612,
+      "bias": 9.743514949387203
+    },
+    "ordinary": {
+      "n": 2576,
+      "mae": 23.010400915615435,
+      "rmse": 27.74621209063854,
+      "bias": 21.145725389281736
+    },
+    "high": {
+      "n": 1248,
+      "mae": 24.181232058547256,
+      "rmse": 38.154537107706155,
+      "bias": -13.791816856036133,
+      "hits": 942,
+      "falseAlarms": 1052
+    },
+    "severe": {
+      "n": 239,
+      "mae": 54.30011099919252,
+      "rmse": 75.17637237197081,
+      "bias": -53.72080664310768,
+      "hits": 38,
+      "falseAlarms": 118
+    }
+  },
+  "either": {
+    "n": 239,
+    "hits": 39,
+    "falseAlarms": 296,
+    "recall": 0.16317991631799164,
+    "precision": 0.11641791044776119
+  },
+  "both": {
+    "n": 239,
+    "hits": 36,
+    "falseAlarms": 112,
+    "recall": 0.1506276150627615,
+    "precision": 0.24324324324324326
+  },
+  "gain": {
+    "n": 3824,
+    "cities": 30,
+    "better": 17,
+    "maeReduction": 0.7865914628108667,
+    "interval": [
+      -2.0258332316928476,
+      4.046136688433809
+    ]
+  },
+  "extremeGain": {
+    "n": 239,
+    "cities": 16,
+    "better": 9,
+    "maeReduction": 1.9974954967669845,
+    "interval": [
+      -1.6257803495769476,
+      4.057460451955339
+    ]
+  },
+  "cities": [
+    "Bagalkot",
+    "Balasore",
+    "Barbil",
+    "Bareilly",
+    "Barmer",
+    "Bileipada",
+    "Bundi",
+    "Byasanagar",
+    "Chamarajanagar",
+    "Chikkaballapur",
+    "Damoh",
+    "Dausa",
+    "Eloor",
+    "Firozabad",
+    "Gummidipoondi",
+    "Hanumangarh",
+    "Jalgaon",
+    "Jhansi",
+    "Katihar",
+    "Keonjhar",
+    "Khurja",
+    "Koppal",
+    "Nanded",
+    "Panchkula",
+    "Perundurai",
+    "Prayagraj",
+    "Ramanagara",
+    "Saharsa",
+    "Sasaram",
+    "Siwan"
+  ],
+  "start": "2026-12-19",
+  "end": "2026-12-28"
+}

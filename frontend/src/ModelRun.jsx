@@ -50,7 +50,9 @@ export function ModelRun({ result }) {
   const name = station
     ? "Residual gradient boosting"
     : result.model === "weather"
-      ? "CatBoost · weather and air trends"
+      ? result.updated
+        ? "CatBoost · winter regional model"
+        : "CatBoost · weather and air trends"
       : forest
         ? "Gradient boosting regressor"
         : "Ridge regression";

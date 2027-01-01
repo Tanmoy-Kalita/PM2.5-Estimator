@@ -1453,3 +1453,30 @@ details table {
 .weatherPanel summary {
   line-height: 1.4;
 }
+.peakSignal {
+  margin: 0 0 1.1rem;
+  padding: 1rem;
+  border-radius: 14px;
+  background: #edf7f4;
+  color: #164e48;
+}
+.peakSignal.raised {
+  background: #fff2df;
+  color: #784012;
+}
+.peakSignal .between {
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.peakSignal[open] summary {
+  margin-bottom: 0.75rem;
+}
+.peakSignal summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.peakSignal p {
+  font-size: 0.9rem;
+  margin: 0.6rem 0 0;
+}

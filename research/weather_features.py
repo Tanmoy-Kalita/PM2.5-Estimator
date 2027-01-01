@@ -30,8 +30,8 @@ FULL = INPUTS + MET + TEMPORAL + GEO
 UNITS = ["m", "km/h", "°", "%", "°C", "mm", "hPa", "°C"]
 
 
-def climate(site):
-    r = json.loads((W / f"{site}.json").read_bytes())
+def climate(site, path=None, air_rows=None, timestamps=None):
+    r = json.loads((path or W / f"{site}.json").read_bytes())
     assert [r["hourly_units"][k] for k in WEATHER] == UNITS
     assert r["utc_offset_seconds"] == 19800
     h = pd.DataFrame(r["hourly"]).set_index("time")
@@ -39,12 +39,15 @@ def climate(site):
     assert h.index.is_unique and ((times[1:] - times[:-1]) == timedelta(hours=1)).all()
     pt = POINTS[str(site)]
     STATIONS[str(site)] = pt
-    if site in {*SITES, *FINAL, *TEST, *EXTRA}:
+    if air_rows is not None:
+        table = dict(zip(timestamps, air_rows, strict=True))
+    elif site in {*SITES, *FINAL, *TEST, *EXTRA}:
         start, end, step = (FIRST, CUTOFF, 8) if site in EXTRA else (CUTOFF, LAST, 4)
         days = [start + timedelta(days=i) for i in range(0, (end - start).days, step)]
     else:
         days = dates(site)
-    table = grid(site, days)
+    if air_rows is None:
+        table = grid(site, days)
     air = pd.DataFrame.from_dict(table, orient="index")
     air.index = pd.to_datetime(air.index)
     air = air.sort_index()

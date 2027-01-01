@@ -856,11 +856,11 @@ function Result({ row, regional, ready, mode }) {
         {mode === 1 && (
           <span className="emptyModel">
             <Layers />{" "}
-            {regional ? "CatBoost with weather" : "Gradient boosting"} ·{" "}
             {regional
-              ? hourly.model.enhanced.trees.length
-              : study.models.full.trees.length}{" "}
-            trees
+              ? "CatBoost · regional air and weather"
+              : "Gradient boosting · " +
+                study.models.full.trees.length +
+                " trees"}
           </span>
         )}
       </div>
@@ -1104,7 +1104,7 @@ function Report({ model }) {
   const [key, setKey] = useState(model);
   const r =
       key === "hourly"
-        ? hourly.weather.results
+        ? hourly.extreme.results
         : key === "india"
           ? national.results
           : study.results[key],
@@ -1168,22 +1168,24 @@ function Report({ model }) {
         {key === "hourly" ? (
           <>
             <p>
-              We trained on {r.train.n.toLocaleString("en-IN")} hours across{" "}
-              {r.cities.length} cities. The test covers{" "}
+              The expanded model trained on {r.train.n.toLocaleString("en-IN")}{" "}
+              hours across {r.cities.length} cities. The test covers{" "}
               {m.test.n.toLocaleString("en-IN")} hours in{" "}
               {Object.keys(r.byCity).length} different cities from{" "}
               {datestr(r.start)} to {datestr(r.end)}. Neither model saw station
-              readings from those locations. For {r.fallback} hours without
-              complete weather or trend data, the new workflow used the previous
-              model.
+              readings from those locations. The highlighted row shows the live
+              October–January estimator. The earlier model is used in other
+              months. This ten-day December test cannot establish year-round
+              performance.
             </p>
             <h3>How well did it catch peaks?</h3>
             <p>
               Across {r.high.n.toLocaleString("en-IN")} hours above 60 {unit},
-              average absolute error fell from {fmt(r.previous.high.mae, 2)} to{" "}
-              {fmt(r.high.mae, 2)} {unit}. Estimates were still low by{" "}
-              {fmt(-r.high.bias, 2)} {unit} on average. Improvements varied
-              across cities.
+              the previous model missed by {fmt(r.previous.high.mae, 2)} {unit}{" "}
+              on average and the expanded model by{" "}
+              {fmt(r.candidate.high.mae, 2)} {unit}. The figures below describe
+              the selected estimator. These hourly thresholds are for evaluation
+              only.
             </p>
             <div className="scoreCells studyScores">
               <span>
@@ -1209,17 +1211,38 @@ function Report({ model }) {
               </span>
             </div>
             <p>
-              Above 100 {unit}, correct detections rose from{" "}
-              {r.previous.severe.hits} to {r.severe.hits}, while false alarms
-              rose from {r.previous.severe.falseAlarms} to{" "}
-              {r.severe.falseAlarms}. These thresholds describe model
-              performance, not an official AQI.
+              Above 100 {unit}, the previous model caught{" "}
+              {r.previous.severe.hits} hours with{" "}
+              {r.previous.severe.falseAlarms} false alarms. The expanded model
+              caught {r.candidate.severe.hits} with{" "}
+              {r.candidate.severe.falseAlarms} false alarms.
+            </p>
+            <details>
+              <summary>Did this hold up in 30 more cities?</summary>
+              <p>
+                On 3,824 additional hours over the same December dates, average
+                error fell from 24.18 to 23.39 {unit}. Of 239 hours above 100{" "}
+                {unit}, the winter model caught 38 and the earlier model caught
+                37. False alarms fell from 290 to 118. The December tests give
+                mixed evidence for detecting extreme hours, so you can compare
+                both models on each winter prediction.
+              </p>
+            </details>
+            <h3>Can a classifier catch more spikes?</h3>
+            <p>
+              The classifier flagged {r.detector.hits} of {r.detector.n} high
+              hours with {r.detector.falseAlarms} false alarms. Precision was{" "}
+              {fmt(100 * r.detector.precision)}% and recall was{" "}
+              {fmt(100 * r.detector.recall)}%.{" "}
+              {r.approved.risk
+                ? "This experimental signal appears alongside the concentration estimate."
+                : "It missed our release criteria, so we kept it out of live predictions."}
             </p>
             <a
               className="text"
-              href={github + "/blob/main/research/WEATHER.md"}
+              href={github + "/blob/main/research/EXTREMES.md"}
             >
-              See the weather study and limitations ↗
+              Read the validation report and data credits ↗
             </a>
             <details>
               <summary>
@@ -1238,7 +1261,7 @@ function Report({ model }) {
                   <tr>
                     <th>City</th>
                     <th>Station hours</th>
-                    <th>AirRecover MAE</th>
+                    <th>Winter MAE</th>
                     <th>Previous MAE</th>
                   </tr>
                 </thead>
@@ -1690,21 +1713,23 @@ function StationStudy({ details: r }) {
 const root = createRoot(document.getElementById("root"));
 root.render(<p className="loading">Loading the models…</p>);
 Promise.all(
-  ["study", "india", "hourly", "monitors", "station", "weather"].map((k) =>
-    fetch("./" + k + ".json", { cache: "no-cache" }).then((r) => {
-      if (!r.ok) throw Error();
-      return r.json();
-    }),
+  ["study", "india", "hourly", "monitors", "station", "weather", "extreme"].map(
+    (k) =>
+      fetch("./" + k + ".json", { cache: "no-cache" }).then((r) => {
+        if (!r.ok) throw Error();
+        return r.json();
+      }),
   ),
 )
-  .then(([s, india, live, stations, station, weather]) => {
+  .then(([s, india, live, stations, station, weather, extreme]) => {
     if (live.schema !== 1 || !live.model || !stations.stations) throw Error();
     if (!weather?.model || weather.schema !== 1) throw Error();
     hourly = {
       ...live,
       station,
       weather,
-      model: { ...live.model, enhanced: weather.model },
+      extreme,
+      model: { ...live.model, enhanced: weather.model, extreme },
     };
     monitors = stations;
     if (!india.model || !india.results?.external) throw Error();

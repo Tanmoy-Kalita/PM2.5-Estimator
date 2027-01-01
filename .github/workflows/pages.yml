@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths: ['frontend/**', '.github/workflows/pages.yml']
   workflow_dispatch:
+  schedule:
+    - cron: '27 */6 * * *'
 permissions:
   contents: read
   pages: write
@@ -29,6 +31,8 @@ jobs:
       - run: npm run build --prefix frontend
         env:
           PUBLIC_BUILD: 'true'
+      - name: Refresh optional NOAA-20 thermal observations
+        run: python3 research/fire_context.py frontend/dist/fire.json
       - uses: actions/upload-pages-artifact@v5
         with:
           path: frontend/dist

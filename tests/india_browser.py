@@ -95,15 +95,29 @@ def check(browser, width):
             assert not page.locator(".value").count()
         predict.click()
         page.locator(".region").wait_for()
-        see("CatBoost · weather and air trends")
-        page.locator(".weatherPanel summary").click()
+        see("CatBoost ·")
+        if page.get_by_text("Nearby thermal hotspots", exact=False).count():
+            page.locator(".weatherPanel summary").last.click()
+            see("NOAA-20 VIIRS")
+            page.locator(".weatherPanel summary").last.click()
+        if page.locator(".peakSignal").count():
+            page.locator(".peakSignal summary").click()
+            see("Earlier model")
+            page.locator(".peakSignal summary").click()
+        page.locator(".weatherPanel summary").first.click()
         see("Inversion indicator")
+        expect(page.locator(".weatherPanel").first).to_contain_text(
+            "ESA WorldCover 2021"
+        )
         assert page.locator(".weatherPanel dd").count() == 10
-        page.locator(".weatherPanel summary").click()
+        page.locator(".weatherPanel summary").first.click()
         run = page.locator(".modelRun").first
         print("Model", run.locator(".runTitle").inner_text(), flush=True)
         assert run.locator(".runTime").inner_text().startswith("Model time · ")
-        expect(run.locator(".runMeta")).to_contain_text("96 trees")
+        count = (
+            144 if "winter regional" in run.locator(".runTitle").inner_text() else 96
+        )
+        expect(run.locator(".runMeta")).to_contain_text(f"{count} trees")
         page.get_by_role("slider", name="Inspect timeline").wait_for()
         print(width, name, page.locator(".region .value").inner_text(), flush=True)
         assert float(page.locator(".region .value strong").inner_text()) >= 0
@@ -125,7 +139,11 @@ def check(browser, width):
             for j, ex in enumerate(page.locator(".modelRun").all()):
                 ex.locator("summary").click()
                 tree = ex.locator("select")
-                assert tree.locator("option").count() == 96
+                assert tree.locator("option").count() == (
+                    count
+                    if "winter regional" in ex.locator(".runTitle").inner_text()
+                    else 96
+                )
                 ex.get_by_role("button", name="Next tree").click()
                 expect(tree).to_have_value("1")
                 ex.get_by_role("button", name="Previous tree").click()
@@ -198,12 +216,17 @@ def check(browser, width):
             page.locator(".matchedValues").wait_for(timeout=35000)
             page.get_by_role("link", name="Model study").click()
             expect(page.get_by_label("Evaluation model")).to_have_value("hourly")
-            see("21.89")
-            see("41.17")
-            see("162 of 602")
+            results = json.loads((root / "frontend/public/extreme.json").read_bytes())[
+                "results"
+            ]
+            see(f"{results['stats'][results['chosen']]['test']['mae']:.2f}")
+            see(f"{results['candidate']['high']['mae']:.2f}")
+            see(f"{results['severe']['hits']} of {results['severe']['n']}")
             page.get_by_text(
                 "Earlier station study with the previous regional model"
             ).click()
+            page.get_by_text("Did this hold up in 30 more cities?").click()
+            see("Of 239 hours")
             see("34.33")
             see("44.71")
             see("18.04")

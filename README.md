@@ -1,6 +1,6 @@
 # AirRecover · PM2.5 Estimator
 
-[Open the live estimator](https://tanmoy-kalita.github.io/PM2.5-Estimator/) · [Weather and peak validation](research/WEATHER.md) · [Station history and peaks](research/PEAKS.md) · [Regional study](research/HOURLY.md) · [Daily India study](research/INDIA.md) · [Pune study](research/STUDY.md) · [Pune metrics](research/results.json) · [Release checks](research/HOURLY.md#release-checks)
+[Open the live estimator](https://tanmoy-kalita.github.io/PM2.5-Estimator/) · [Winter estimates and extreme hours](research/EXTREMES.md) · [Weather and peak validation](research/WEATHER.md) · [Station history and peaks](research/PEAKS.md) · [Regional study](research/HOURLY.md) · [Daily India study](research/INDIA.md) · [Pune study](research/STUDY.md) · [Pune metrics](research/results.json) · [Release checks](research/HOURLY.md#release-checks)
 
 AirRecover predicts hourly PM2.5 across India, compares estimates with nearby monitors and fills missing daily station readings. Choose a city or coordinates under **Live Data**, click **Fetch Live Data**, review the inputs and click **Predict PM2.5**. For your own measurements, open **Upload CSV**. Your file stays on your device.
 
@@ -8,7 +8,7 @@ AirRecover predicts hourly PM2.5 across India, compares estimates with nearby mo
 
 ## Live Data
 
-**Live Data** opens with an India-wide search for the current hour. Fetching retrieves seven regional inputs from [CAMS via Open-Meteo](https://open-meteo.com/en/docs/air-quality-api). The request excludes provider PM2.5. The browser combines these inputs with [NOAA GFS weather via Open-Meteo](https://open-meteo.com/en/docs/gfs-api), local terrain and the last 24 hours of air trends. A 96-tree CatBoost model makes the prediction on your device. Expand **Local weather and air trends** to inspect conditions. Manual scenarios and incomplete weather or trend records use the previous regional model. For a nearby monitor with sufficient earlier reports, a second model estimates the adjustment to its historical profile. The chart compares predictions with delayed [OpenAQ reports](https://docs.openaq.org/aws/about) at matching locations and hours. Hover, tap or use arrow keys to inspect hourly values and absolute error.
+**Live Data** opens with an India-wide search for the current hour. Fetching retrieves seven regional inputs from [CAMS via Open-Meteo](https://open-meteo.com/en/docs/air-quality-api). The request excludes provider PM2.5. The browser combines these inputs with [NOAA GFS weather via Open-Meteo](https://open-meteo.com/en/docs/gfs-api), local terrain and the last 24 hours of air trends. From October through January, a 144-tree CatBoost model estimates PM2.5 on your device. A comparison shows whether the earlier 96-tree model agrees about crossing 100 µg/m³. The earlier model serves the other months. Satellite land cover and recent NASA FIRMS thermal detections provide local context and do not enter the estimate. Expand **Local weather and air trends** to inspect conditions. Manual scenarios and incomplete weather or trend records use the previous regional model. For a nearby monitor with sufficient earlier reports, a second model estimates the adjustment to its historical profile. The chart compares predictions with delayed [OpenAQ reports](https://docs.openaq.org/aws/about) at matching locations and hours. Hover, tap or use arrow keys to inspect hourly values and absolute error.
 
 To explore the daily study, choose **Try a daily example from Pune** under **How it works**. It uses the last complete regional day or a qualifying archived day from one of four stations. Fetching and scoring are separate here too. The app chooses the daily model based on the available readings.
 
@@ -37,6 +37,10 @@ Wakad,2026-09-21,40.401,28.24,67.869,28.864,
 Use one row per station and completed day in India. Concentrations are in µg/m³, humidity in percent and temperature in °C. The India model requires date and PM10. Pune also supports ozone, humidity and temperature together. For private training, map at least one measured input and historical PM2.5. Blank cells mean missing. Include a station column for multiple sites. File limits are 10 MiB, 10,000 rows and 100 columns. Do not substitute AQI values for concentrations.
 
 ## What the evidence supports
+
+The [expanded winter model](research/EXTREMES.md) trained on 83,700 hours across 90 cities. On 3,945 hours across 30 unseen locations, MAE fell from 30.84 to 27.32 µg/m³, but extreme-hour recall declined from 43.3% to 32.5%. In another 30 cities, MAE fell from 24.18 to 23.39 and the model caught 38 of 239 extreme hours. Both samples cover ten December days. Use the predictions for exploration only.
+
+### Earlier Phase 3 comparison
 
 The [weather model](research/WEATHER.md) trained on 46,374 hours across 28 cities. On 5,583 later hours in 12 new locations, without local monitor history, MAE fell from 23.45 to 21.89 µg/m³. Above 60 µg/m³ it fell from 45.86 to 41.17 and above 100 from 80.23 to 68.83. Only 162 of 602 hours above 100 were detected, with 75 false alarms. Results varied by location. Do not rely on this estimator for alerts.
 
