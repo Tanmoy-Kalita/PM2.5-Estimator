@@ -38,12 +38,15 @@ jobs:
           path: .chat-context/viirs
           key: viirs-v1-${{ github.run_id }}
           restore-keys: viirs-v1-
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
       - name: Refresh NOAA-20 aerosol observations
         timeout-minutes: 8
         continue-on-error: true
         run: |
-          python3 -m venv /tmp/aod
-          /tmp/aod/bin/pip install numpy==2.2.6 h5py==3.14.0 requests==2.32.5
+          python -m venv /tmp/aod
+          /tmp/aod/bin/pip install --only-binary=:all: numpy==2.2.6 h5py==3.14.0 requests==2.32.5
           /tmp/aod/bin/python research/viirs.py satellite.tmp
           mv satellite.tmp frontend/dist/satellite.json
       - uses: actions/upload-artifact@v7
