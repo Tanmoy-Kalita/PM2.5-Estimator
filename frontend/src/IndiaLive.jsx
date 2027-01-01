@@ -23,6 +23,56 @@ import { ModelRun, Predict, EditButton, EditFields } from "./ModelRun";
 import Landscape from "./Landscape";
 import { weatherFields, weatherLabels } from "./weather";
 
+import { getSatellite } from "./satellite.js";
+
+function Satellite({ point, stamp }) {
+  const [reading, setReading] = useState(undefined);
+  useEffect(() => {
+    let active = true;
+    getSatellite(point, stamp).then((value) => {
+      if (active) setReading(value);
+    });
+    return () => {
+      active = false;
+    };
+  }, [point, stamp]);
+  return (
+    <details className="weatherPanel satellite">
+      <summary>
+        Satellite view
+        <small aria-live="polite">
+          {reading === undefined
+            ? "Checking the last pass…"
+            : reading
+              ? "Aerosol optical depth · " + reading.aod.toFixed(2)
+              : "No recent reading nearby"}
+        </small>
+      </summary>
+      <p className="context">
+        {reading ? (
+          <>
+            NOAA-20 VIIRS ·{" "}
+            {new Date(reading.end * 1000).toLocaleString("en-IN", {
+              timeZone: "Asia/Kolkata",
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}{" "}
+            IST. Average of {reading.count.toLocaleString("en-IN")} high-quality
+            pixels in grid cells centered within 20 km.{" "}
+          </>
+        ) : (
+          "We look for a daylight pass from the last 24 hours. Clouds or reporting delays can leave gaps. "
+        )}
+        Aerosol optical depth at 550 nm measures how much particles block light
+        through the whole atmosphere. It has no units. Higher values can mean
+        more haze aloft. This observation is shown for context and does not
+        change your estimate or alerts.{" "}
+        <a href="https://registry.opendata.aws/noaa-jpss/">NOAA data ↗</a>
+      </p>
+    </details>
+  );
+}
+
 function WeatherReadings({ values: w }) {
   if (!w)
     return (
@@ -324,6 +374,11 @@ export default function IndiaLive({ hourly, monitors, onRecord, onReady }) {
             The model excludes provider PM₂.₅.
           </small>
           <WeatherReadings values={loaded.weather} />
+          <Satellite
+            key={loaded.point.lat + "," + loaded.point.lon + loaded.stamp}
+            point={loaded.point}
+            stamp={loaded.stamp}
+          />
           <SeasonProfile
             key={loaded.point.lat + "," + loaded.point.lon + loaded.stamp}
             snapshot={loaded}

@@ -96,6 +96,9 @@ def check(browser, width):
         predict.click()
         page.locator(".region").wait_for()
         see("CatBoost ·")
+        page.locator(".satellite summary").click()
+        see("Aerosol optical depth at 550 nm")
+        page.locator(".satellite summary").click()
         if page.get_by_text("Nearby thermal hotspots", exact=False).count():
             page.locator(".weatherPanel summary").last.click()
             see("NOAA-20 VIIRS")

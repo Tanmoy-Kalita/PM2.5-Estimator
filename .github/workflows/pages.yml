@@ -2,10 +2,10 @@ name: Publish AirRecover
 on:
   push:
     branches: [main]
-    paths: ['frontend/**', '.github/workflows/pages.yml']
+    paths: ['frontend/**', 'research/viirs.py', '.github/workflows/pages.yml']
   workflow_dispatch:
   schedule:
-    - cron: '27 */6 * * *'
+    - cron: '27 0,6,7,8,9,10,11,12,18 * * *'
 permissions:
   contents: read
   pages: write
@@ -33,6 +33,24 @@ jobs:
           PUBLIC_BUILD: 'true'
       - name: Refresh optional NOAA-20 thermal observations
         run: python3 research/fire_context.py frontend/dist/fire.json
+      - uses: actions/cache@v5
+        with:
+          path: .chat-context/viirs
+          key: viirs-v1-${{ github.run_id }}
+          restore-keys: viirs-v1-
+      - name: Refresh NOAA-20 aerosol observations
+        timeout-minutes: 8
+        continue-on-error: true
+        run: |
+          python3 -m venv /tmp/aod
+          /tmp/aod/bin/pip install numpy==2.2.6 h5py==3.14.0 requests==2.32.5
+          /tmp/aod/bin/python research/viirs.py satellite.tmp
+          mv satellite.tmp frontend/dist/satellite.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: viirs-as-issued
+          path: frontend/dist/satellite.json
+          retention-days: 60
       - uses: actions/upload-pages-artifact@v5
         with:
           path: frontend/dist

@@ -43,6 +43,17 @@ export default function PhaseStudy({ study }) {
         measurement did not. This is a research threshold, independent of daily
         AQI.
       </p>
+      <h3>Does satellite haze help?</h3>
+      <p>
+        We matched NOAA-20 observations to 3,448 of 9,663 station-hours in a
+        December replay across 60 cities. The satellite correction lowered
+        average absolute error from 27.49 to 27.00 {unit}, but caught only 494
+        of 1,602 extreme hours, down from 597. We kept the regional model and
+        show the satellite reading separately.{" "}
+        <a href="https://github.com/Tanmoy-Kalita/PM2.5-Estimator/blob/main/research/PHASE6.md">
+          Satellite study ↗
+        </a>
+      </p>
       <h3>Without station history</h3>
       <p>
         The new model combined 24-hour weather patterns with a historical 10 km
