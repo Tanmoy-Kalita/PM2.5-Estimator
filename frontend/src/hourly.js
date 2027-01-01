@@ -5,6 +5,7 @@ import {
   offsets,
   earlier,
 } from "./station.js";
+import { getContext, gridAt, extended, detectPeak } from "./phase5.js";
 import { getLand, landAt, coolSeason, getFires } from "./extreme.js";
 import { fetchWeather, weatherAt } from "./weather.js";
 import Papa from "papaparse";
@@ -134,17 +135,23 @@ async function forecasts(point, from, to, signal) {
 async function regionalInputs(point, from, to, signal, enhanced) {
   if (!enhanced) return forecasts(point, from, to, signal);
   const start = earlier(from, 1);
-  const [air, weather, bytes] = await Promise.all([
+  const [air, weather, bytes, past] = await Promise.all([
     forecasts(point, start, to, signal),
     fetchWeather(point, start, to, signal),
     getLand(enhanced?.landHash),
+    getContext(enhanced?.phase5?.contextHash),
   ]);
-  const context = landAt(bytes, point);
+  const context = landAt(bytes, point),
+    cell = gridAt(past, point);
   if (weather)
     for (const [stamp, record] of air) {
       if (stamp.slice(0, 10) >= from)
         record.weather = weatherAt(point, stamp, air, weather);
       if (record.weather && context) Object.assign(record.weather, context);
+      if (record.weather && cell) {
+        record.profile = cell;
+        record.extended = extended(stamp, weather, cell);
+      }
     }
   return air;
 }
@@ -184,12 +191,16 @@ export function scoreSnapshot(model, record) {
     model.extreme?.model?.order.every((k) => Number.isFinite(x[k]))
       ? model.extreme
       : null;
-  const selected = update?.model || model.enhanced;
+  const next = update && record.extended ? update.phase5 : null;
+  if (next) Object.assign(x, record.extended);
+  const selected = next?.model || update?.model || model.enhanced;
   if (!selected.order.every((k) => Number.isFinite(x[k])))
     throw Error("Incomplete weather inputs.");
   const result = score(selected, x, "weather");
   if (update) {
     result.updated = !!update.model;
+    result.phase5 = !!next?.model;
+    result.peakFlag = detectPeak(next?.flag, x);
     result.reference = score(model.enhanced, x, "weather").estimate;
   }
   return result;

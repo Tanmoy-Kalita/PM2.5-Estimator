@@ -106,6 +106,18 @@ def check(browser, width):
             page.locator(".peakSignal summary").click()
         page.locator(".weatherPanel summary").first.click()
         see("Inversion indicator")
+        if name == "Guwahati":
+            page.locator(".season summary").click()
+            buttons = page.locator(".seasonBars button")
+            assert buttons.count() == 12
+            for idx in range(12):
+                buttons.nth(idx).click()
+                expect(buttons.nth(idx)).to_have_attribute("aria-pressed", "true")
+                assert (
+                    buttons.nth(idx).inner_text()
+                    in page.locator(".seasonValue").inner_text()
+                )
+            page.locator(".season summary").click()
         expect(page.locator(".weatherPanel").first).to_contain_text(
             "ESA WorldCover 2021"
         )
@@ -122,7 +134,7 @@ def check(browser, width):
         print(width, name, page.locator(".region .value").inner_text(), flush=True)
         assert float(page.locator(".region .value strong").inner_text()) >= 0
         see("AirRecover ML")
-        assert page.locator(".features span").count() == 7
+        assert page.locator(".features > div > span").count() == 7
         if not name.startswith("34"):
             page.locator(".matchedValues").wait_for(timeout=35000)
             print(
@@ -227,6 +239,11 @@ def check(browser, width):
             ).click()
             page.get_by_text("Did this hold up in 30 more cities?").click()
             see("Of 239 hours")
+            page.locator(".phaseStudy summary").click()
+            see("Without station history")
+            see("With earlier station reports")
+            see("506 with 685")
+            page.locator(".phaseStudy summary").click()
             see("34.33")
             see("44.71")
             see("18.04")

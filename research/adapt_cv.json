@@ -1,0 +1,1482 @@
+{
+  "chosen": "Recent",
+  "stats": {
+    "Previous": [
+      {
+        "all": {
+          "n": 557,
+          "mae": 19.55679094993442,
+          "rmse": 26.906234707925133,
+          "bias": -6.960186749139591
+        },
+        "ordinary": {
+          "n": 316,
+          "mae": 12.482615709095676,
+          "rmse": 17.652103226442502,
+          "bias": 2.318617771246933
+        },
+        "high": {
+          "n": 241,
+          "mae": 28.832473008461577,
+          "rmse": 35.56147457268137,
+          "bias": -19.126586037281253,
+          "hits": 161,
+          "falseAlarms": 24
+        },
+        "severe": {
+          "n": 72,
+          "mae": 42.62124378103306,
+          "rmse": 48.43002136328465,
+          "bias": -42.40970565566815,
+          "hits": 10,
+          "falseAlarms": 22
+        }
+      },
+      {
+        "all": {
+          "n": 799,
+          "mae": 20.140583696246875,
+          "rmse": 31.885509699495177,
+          "bias": 3.1817515647435632
+        },
+        "ordinary": {
+          "n": 357,
+          "mae": 17.74887310487957,
+          "rmse": 28.09083518449403,
+          "bias": 14.914095142682193
+        },
+        "high": {
+          "n": 442,
+          "mae": 22.072349943120464,
+          "rmse": 34.648362046328394,
+          "bias": -6.294372094360715,
+          "hits": 373,
+          "falseAlarms": 114
+        },
+        "severe": {
+          "n": 172,
+          "mae": 32.14896103194025,
+          "rmse": 49.33127464748664,
+          "bias": -17.73492626688573,
+          "hits": 120,
+          "falseAlarms": 65
+        }
+      },
+      {
+        "all": {
+          "n": 3279,
+          "mae": 20.024823608819943,
+          "rmse": 32.23170678887947,
+          "bias": -5.809158194816563
+        },
+        "ordinary": {
+          "n": 2134,
+          "mae": 13.342250719274924,
+          "rmse": 18.494387875432487,
+          "bias": 6.634725514493201
+        },
+        "high": {
+          "n": 1145,
+          "mae": 32.479505308635744,
+          "rmse": 48.34897394969366,
+          "bias": -29.00151438317205,
+          "hits": 622,
+          "falseAlarms": 281
+        },
+        "severe": {
+          "n": 303,
+          "mae": 65.71938404416434,
+          "rmse": 84.58283741253213,
+          "bias": -65.2871526432276,
+          "hits": 42,
+          "falseAlarms": 37
+        }
+      },
+      {
+        "all": {
+          "n": 1876,
+          "mae": 17.870241154876094,
+          "rmse": 27.25422138021911,
+          "bias": -1.4963607958512024
+        },
+        "ordinary": {
+          "n": 1298,
+          "mae": 12.590499229287769,
+          "rmse": 16.7186631175753,
+          "bias": 8.492437386550389
+        },
+        "high": {
+          "n": 578,
+          "mae": 29.726824233446408,
+          "rmse": 42.227553522388014,
+          "bias": -23.927952561867233,
+          "hits": 360,
+          "falseAlarms": 134
+        },
+        "severe": {
+          "n": 176,
+          "mae": 54.7484551620433,
+          "rmse": 68.3727386336012,
+          "bias": -54.00112980583549,
+          "hits": 42,
+          "falseAlarms": 39
+        }
+      },
+      {
+        "all": {
+          "n": 2534,
+          "mae": 17.954570982574108,
+          "rmse": 27.162589482163998,
+          "bias": 1.6328935343567048
+        },
+        "ordinary": {
+          "n": 1589,
+          "mae": 13.305414914664274,
+          "rmse": 20.670827369518516,
+          "bias": 8.743794815243964
+        },
+        "high": {
+          "n": 945,
+          "mae": 25.772040815281755,
+          "rmse": 35.49570700703355,
+          "bias": -10.323955286098167,
+          "hits": 710,
+          "falseAlarms": 229
+        },
+        "severe": {
+          "n": 255,
+          "mae": 40.49860527149726,
+          "rmse": 52.35465427229617,
+          "bias": -35.60256977884015,
+          "hits": 96,
+          "falseAlarms": 147
+        }
+      }
+    ],
+    "Weather": [
+      {
+        "all": {
+          "n": 557,
+          "mae": 18.48322347279523,
+          "rmse": 26.530177107779572,
+          "bias": -2.764730222306948
+        },
+        "ordinary": {
+          "n": 316,
+          "mae": 12.554549787735802,
+          "rmse": 19.58298649043648,
+          "bias": 6.2103743590384495
+        },
+        "high": {
+          "n": 241,
+          "mae": 26.256920088889753,
+          "rmse": 33.52466818965852,
+          "bias": -14.53291714224531,
+          "hits": 171,
+          "falseAlarms": 39
+        },
+        "severe": {
+          "n": 72,
+          "mae": 39.885571416414024,
+          "rmse": 46.54097466383491,
+          "bias": -38.58046184863294,
+          "hits": 18,
+          "falseAlarms": 27
+        }
+      },
+      {
+        "all": {
+          "n": 799,
+          "mae": 23.330751352637087,
+          "rmse": 34.00555596594007,
+          "bias": 7.093703015702005
+        },
+        "ordinary": {
+          "n": 357,
+          "mae": 23.338633924272333,
+          "rmse": 31.534635486567222,
+          "bias": 21.225620908455912
+        },
+        "high": {
+          "n": 442,
+          "mae": 23.324384660162472,
+          "rmse": 35.877280349553615,
+          "bias": -4.320538359214614,
+          "hits": 382,
+          "falseAlarms": 195
+        },
+        "severe": {
+          "n": 172,
+          "mae": 32.941779354637525,
+          "rmse": 50.51642843141207,
+          "bias": -17.169390026767427,
+          "hits": 117,
+          "falseAlarms": 83
+        }
+      },
+      {
+        "all": {
+          "n": 3279,
+          "mae": 21.050230562199033,
+          "rmse": 33.926549745786865,
+          "bias": -9.26059613148487
+        },
+        "ordinary": {
+          "n": 2134,
+          "mae": 12.445127268399176,
+          "rmse": 16.610289039735843,
+          "bias": 4.78952380037788
+        },
+        "high": {
+          "n": 1145,
+          "mae": 37.08803879710637,
+          "rmse": 52.74466887022017,
+          "bias": -35.446583847288466,
+          "hits": 470,
+          "falseAlarms": 224
+        },
+        "severe": {
+          "n": 303,
+          "mae": 73.71354780078832,
+          "rmse": 91.29802455909419,
+          "bias": -73.54181148001452,
+          "hits": 21,
+          "falseAlarms": 13
+        }
+      },
+      {
+        "all": {
+          "n": 1876,
+          "mae": 17.6049161706923,
+          "rmse": 27.02162151730413,
+          "bias": -1.0273338132132919
+        },
+        "ordinary": {
+          "n": 1298,
+          "mae": 12.544648169804585,
+          "rmse": 16.708545056433547,
+          "bias": 8.948207442778411
+        },
+        "high": {
+          "n": 578,
+          "mae": 28.968632200367473,
+          "rmse": 41.748659984759165,
+          "bias": -23.429154834454177,
+          "hits": 361,
+          "falseAlarms": 154
+        },
+        "severe": {
+          "n": 176,
+          "mae": 54.09002539983276,
+          "rmse": 68.02825674898189,
+          "bias": -53.46132997044298,
+          "hits": 35,
+          "falseAlarms": 39
+        }
+      },
+      {
+        "all": {
+          "n": 2534,
+          "mae": 18.23741781688398,
+          "rmse": 27.59578497723697,
+          "bias": 3.9362147798017846
+        },
+        "ordinary": {
+          "n": 1589,
+          "mae": 13.992713237785146,
+          "rmse": 21.89453482174558,
+          "bias": 10.432937663399263
+        },
+        "high": {
+          "n": 945,
+          "mae": 25.374809960998327,
+          "rmse": 35.1563451374128,
+          "bias": -6.987904439284342,
+          "hits": 744,
+          "falseAlarms": 272
+        },
+        "severe": {
+          "n": 255,
+          "mae": 38.14960980909989,
+          "rmse": 50.339648890244426,
+          "bias": -31.9444054733688,
+          "hits": 113,
+          "falseAlarms": 179
+        }
+      }
+    ],
+    "Recent": [
+      {
+        "all": {
+          "n": 557,
+          "mae": 18.00135948685783,
+          "rmse": 25.71176496941664,
+          "bias": -1.9687919425993756
+        },
+        "ordinary": {
+          "n": 316,
+          "mae": 12.581153634259792,
+          "rmse": 19.478053270964818,
+          "bias": 6.112391740165998
+        },
+        "high": {
+          "n": 241,
+          "mae": 25.10835139316894,
+          "rmse": 32.100797879375456,
+          "bias": -12.564866812947335,
+          "hits": 184,
+          "falseAlarms": 51
+        },
+        "severe": {
+          "n": 72,
+          "mae": 39.26938129625864,
+          "rmse": 45.731447006418605,
+          "bias": -38.02655180166792,
+          "hits": 17,
+          "falseAlarms": 27
+        }
+      },
+      {
+        "all": {
+          "n": 799,
+          "mae": 21.133139922156147,
+          "rmse": 32.37996592141935,
+          "bias": 5.057790957258363
+        },
+        "ordinary": {
+          "n": 357,
+          "mae": 19.564442389175863,
+          "rmse": 28.468359404746554,
+          "bias": 17.537921087974155
+        },
+        "high": {
+          "n": 442,
+          "mae": 22.40016485264022,
+          "rmse": 35.2236403587807,
+          "bias": -5.022314148319779,
+          "hits": 385,
+          "falseAlarms": 150
+        },
+        "severe": {
+          "n": 172,
+          "mae": 31.233116399869687,
+          "rmse": 49.254944385292276,
+          "bias": -17.332361741077456,
+          "hits": 125,
+          "falseAlarms": 76
+        }
+      },
+      {
+        "all": {
+          "n": 3279,
+          "mae": 20.24456366744135,
+          "rmse": 33.060250508527474,
+          "bias": -8.409156927558705
+        },
+        "ordinary": {
+          "n": 2134,
+          "mae": 12.195623040569116,
+          "rmse": 16.45785151312973,
+          "bias": 4.9410655503036125
+        },
+        "high": {
+          "n": 1145,
+          "mae": 35.245820696039914,
+          "rmse": 51.236798034860286,
+          "bias": -33.29070694306803,
+          "hits": 539,
+          "falseAlarms": 218
+        },
+        "severe": {
+          "n": 303,
+          "mae": 71.22930088155489,
+          "rmse": 89.17722727656802,
+          "bias": -70.9883146071108,
+          "hits": 24,
+          "falseAlarms": 15
+        }
+      },
+      {
+        "all": {
+          "n": 1876,
+          "mae": 16.735192954701283,
+          "rmse": 26.774497158886323,
+          "bias": -3.4827592019465694
+        },
+        "ordinary": {
+          "n": 1298,
+          "mae": 10.694108510282458,
+          "rmse": 15.066392240899946,
+          "bias": 5.931221297831302
+        },
+        "high": {
+          "n": 578,
+          "mae": 30.301503696666053,
+          "rmse": 42.6260398974776,
+          "bias": -24.623497417710716,
+          "hits": 364,
+          "falseAlarms": 143
+        },
+        "severe": {
+          "n": 176,
+          "mae": 56.28128803582677,
+          "rmse": 68.77980294212729,
+          "bias": -55.94419813224212,
+          "hits": 35,
+          "falseAlarms": 41
+        }
+      },
+      {
+        "all": {
+          "n": 2534,
+          "mae": 17.642574467366593,
+          "rmse": 26.635170400766388,
+          "bias": 2.7331794621235983
+        },
+        "ordinary": {
+          "n": 1589,
+          "mae": 13.43449373946336,
+          "rmse": 20.62352905668119,
+          "bias": 9.404548050461477
+        },
+        "high": {
+          "n": 945,
+          "mae": 24.718384283915,
+          "rmse": 34.454972721137395,
+          "bias": -8.4846032753038,
+          "hits": 739,
+          "falseAlarms": 271
+        },
+        "severe": {
+          "n": 255,
+          "mae": 38.647462803201606,
+          "rmse": 50.716374532979565,
+          "bias": -32.98610626369088,
+          "hits": 108,
+          "falseAlarms": 153
+        }
+      }
+    ],
+    "History and weather": [
+      {
+        "all": {
+          "n": 557,
+          "mae": 18.131509798680387,
+          "rmse": 25.735104241903002,
+          "bias": -0.8460876963178313
+        },
+        "ordinary": {
+          "n": 316,
+          "mae": 13.176453912759653,
+          "rmse": 20.554237023079377,
+          "bias": 6.994433916332993
+        },
+        "high": {
+          "n": 241,
+          "mae": 24.628595524617943,
+          "rmse": 31.252951355163898,
+          "bias": -11.126605661453354,
+          "hits": 194,
+          "falseAlarms": 57
+        },
+        "severe": {
+          "n": 72,
+          "mae": 36.84039077754269,
+          "rmse": 43.98888207790778,
+          "bias": -35.388241775003394,
+          "hits": 19,
+          "falseAlarms": 24
+        }
+      },
+      {
+        "all": {
+          "n": 799,
+          "mae": 20.536481891509936,
+          "rmse": 32.08520045141655,
+          "bias": 1.5973024351694929
+        },
+        "ordinary": {
+          "n": 357,
+          "mae": 18.47276812725154,
+          "rmse": 25.81730343435529,
+          "bias": 16.77110957411386
+        },
+        "high": {
+          "n": 442,
+          "mae": 22.203327624180176,
+          "rmse": 36.367476936714105,
+          "bias": -10.658464869362499,
+          "hits": 389,
+          "falseAlarms": 139
+        },
+        "severe": {
+          "n": 172,
+          "mae": 34.896639255556565,
+          "rmse": 53.607766182538874,
+          "bias": -27.70719222047742,
+          "hits": 95,
+          "falseAlarms": 47
+        }
+      },
+      {
+        "all": {
+          "n": 3279,
+          "mae": 20.12852639185619,
+          "rmse": 32.86666064235667,
+          "bias": -7.720256745205856
+        },
+        "ordinary": {
+          "n": 2134,
+          "mae": 12.340121998659942,
+          "rmse": 16.733354229544776,
+          "bias": 5.659923328020137
+        },
+        "high": {
+          "n": 1145,
+          "mae": 34.644207592800115,
+          "rmse": 50.71111622059554,
+          "bias": -32.65764039259823,
+          "hits": 540,
+          "falseAlarms": 247
+        },
+        "severe": {
+          "n": 303,
+          "mae": 70.34895848545024,
+          "rmse": 88.62352905441361,
+          "bias": -70.1929242745497,
+          "hits": 23,
+          "falseAlarms": 16
+        }
+      },
+      {
+        "all": {
+          "n": 1876,
+          "mae": 16.855968145503606,
+          "rmse": 26.831477037910467,
+          "bias": -3.6910566525866892
+        },
+        "ordinary": {
+          "n": 1298,
+          "mae": 10.836687661839246,
+          "rmse": 15.092280841791943,
+          "bias": 5.686898011466896
+        },
+        "high": {
+          "n": 578,
+          "mae": 30.37331428355956,
+          "rmse": 42.72165400714965,
+          "bias": -24.750892559059967,
+          "hits": 351,
+          "falseAlarms": 135
+        },
+        "severe": {
+          "n": 176,
+          "mae": 55.93615262540807,
+          "rmse": 68.79089640437256,
+          "bias": -55.692134430249006,
+          "hits": 36,
+          "falseAlarms": 46
+        }
+      },
+      {
+        "all": {
+          "n": 2534,
+          "mae": 17.695264962566515,
+          "rmse": 26.494635473898562,
+          "bias": 2.8507008216149172
+        },
+        "ordinary": {
+          "n": 1589,
+          "mae": 13.700716356271958,
+          "rmse": 20.760367358492708,
+          "bias": 9.663586534562825
+        },
+        "high": {
+          "n": 945,
+          "mae": 24.41202447092848,
+          "rmse": 34.02354402912917,
+          "bias": -8.60504034015675,
+          "hits": 742,
+          "falseAlarms": 296
+        },
+        "severe": {
+          "n": 255,
+          "mae": 38.259619789067955,
+          "rmse": 50.178968943477955,
+          "bias": -33.03818746581129,
+          "hits": 104,
+          "falseAlarms": 153
+        }
+      }
+    ]
+  },
+  "summary": {
+    "Previous": {
+      "all": {
+        "mae": [
+          19.109402078490287,
+          1.1147470076198434
+        ],
+        "rmse": [
+          29.088052411736577,
+          2.7174897588465288
+        ],
+        "bias": [
+          -1.8902121281414175,
+          4.454070863100708
+        ]
+      },
+      "ordinary": {
+        "mae": [
+          13.89393073544044,
+          2.191005829411184
+        ],
+        "rmse": [
+          20.325363354692566,
+          4.580637937131266
+        ],
+        "bias": [
+          8.220734126043336,
+          4.54144518922348
+        ]
+      },
+      "high": {
+        "mae": [
+          27.77663866178919,
+          3.9872386102943596
+        ],
+        "rmse": [
+          39.256414219625,
+          5.927308701394465
+        ],
+        "bias": [
+          -17.734876072555885,
+          9.394613749762033
+        ]
+      },
+      "severe": {
+        "mae": [
+          47.14732985813565,
+          13.156180713141946
+        ],
+        "rmse": [
+          60.61430526584015,
+          15.6418446025151
+        ],
+        "bias": [
+          -43.00709683009142,
+          18.104807028465963
+        ]
+      }
+    },
+    "Weather": {
+      "all": {
+        "mae": [
+          19.741307875041525,
+          2.398229256369252
+        ],
+        "rmse": [
+          29.815937862809516,
+          3.8073460676671966
+        ],
+        "bias": [
+          -0.40454847430026425,
+          6.31375285792447
+        ]
+      },
+      "ordinary": {
+        "mae": [
+          14.975134477599408,
+          4.719128756950849
+        ],
+        "rmse": [
+          21.266198178983736,
+          6.146513344232144
+        ],
+        "bias": [
+          10.321332834809983,
+          6.486569165514339
+        ]
+      },
+      "high": {
+        "mae": [
+          28.202557141504876,
+          5.364626726598504
+        ],
+        "rmse": [
+          39.81032450632085,
+          7.869120728953877
+        ],
+        "bias": [
+          -16.94341972449738,
+          12.734714206909265
+        ]
+      },
+      "severe": {
+        "mae": [
+          47.75610675615451,
+          16.489403244641583
+        ],
+        "rmse": [
+          61.34466665871349,
+          18.70417387826696
+        ],
+        "bias": [
+          -42.93947975984533,
+          21.51280002191615
+        ]
+      }
+    },
+    "Recent": {
+      "all": {
+        "mae": [
+          18.751366099704637,
+          1.8546811364423021
+        ],
+        "rmse": [
+          28.912329791803234,
+          3.5081742060685728
+        ],
+        "bias": [
+          -1.213947530544538,
+          5.301010514732524
+        ]
+      },
+      "ordinary": {
+        "mae": [
+          13.69396426275012,
+          3.4282775133395718
+        ],
+        "rmse": [
+          20.018837097284447,
+          5.226371952008266
+        ],
+        "bias": [
+          8.78542954534731,
+          5.17349461876676
+        ]
+      },
+      "high": {
+        "mae": [
+          27.55484498448602,
+          5.1792086494171965
+        ],
+        "rmse": [
+          39.128449778326285,
+          7.831379983166519
+        ],
+        "bias": [
+          -16.79719771946993,
+          11.821025208132639
+        ]
+      },
+      "severe": {
+        "mae": [
+          47.33210988334232,
+          16.207805261404335
+        ],
+        "rmse": [
+          60.73195922867715,
+          18.241095335769838
+        ],
+        "bias": [
+          -43.05550650915784,
+          20.82500614348676
+        ]
+      }
+    },
+    "History and weather": {
+      "all": {
+        "mae": [
+          18.669550238023326,
+          1.5923131393425485
+        ],
+        "rmse": [
+          28.80261556949705,
+          3.3879791483472457
+        ],
+        "bias": [
+          -1.5618795674651933,
+          4.255075179764438
+        ]
+      },
+      "ordinary": {
+        "mae": [
+          13.705349611356468,
+          2.8766777386345814
+        ],
+        "rmse": [
+          19.791508577452817,
+          4.161300728260082
+        ],
+        "bias": [
+          8.955190272899342,
+          4.663032913796678
+        ]
+      },
+      "high": {
+        "mae": [
+          27.252293899217257,
+          5.119183048237939
+        ],
+        "rmse": [
+          39.015348509750474,
+          7.789605705869782
+        ],
+        "bias": [
+          -17.55972876452616,
+          10.593143221400362
+        ]
+      },
+      "severe": {
+        "mae": [
+          47.2563521866051,
+          15.417549667317491
+        ],
+        "rmse": [
+          61.038008532542165,
+          17.92252889423341
+        ],
+        "bias": [
+          -44.403736033218166,
+          17.900695341003377
+        ]
+      }
+    }
+  },
+  "folds": [
+    {
+      "n": 557,
+      "train": 15804,
+      "lastRelease": "2025-10-31 00:00:44",
+      "start": "2025-11-04",
+      "end": "2025-12-14",
+      "trainCities": [
+        "Asansol",
+        "Bengaluru",
+        "Bhopal",
+        "Bhubaneswar",
+        "Bikaner",
+        "Chennai",
+        "Delhi",
+        "Hyderabad",
+        "Jaipur",
+        "Kolkata",
+        "Lucknow",
+        "Meerut",
+        "Mumbai",
+        "Nagpur",
+        "Panipat",
+        "Puducherry",
+        "Purnia",
+        "Shillong",
+        "Talcher",
+        "Varanasi"
+      ],
+      "cities": [
+        "Ahmedabad",
+        "Chandrapur",
+        "Hubballi",
+        "Korba",
+        "Raipur",
+        "Srinagar"
+      ]
+    },
+    {
+      "n": 799,
+      "train": 14490,
+      "lastRelease": "2025-12-14 00:00:41",
+      "start": "2025-12-18",
+      "end": "2026-01-31",
+      "trainCities": [
+        "Ahmedabad",
+        "Chandrapur",
+        "Chennai",
+        "Delhi",
+        "Hisar",
+        "Hubballi",
+        "Hyderabad",
+        "Jaipur",
+        "Kolkata",
+        "Korba",
+        "Meerut",
+        "Nagpur",
+        "Panipat",
+        "Puducherry",
+        "Purnia",
+        "Raipur",
+        "Shillong",
+        "Srinagar",
+        "Varanasi"
+      ],
+      "cities": [
+        "Asansol",
+        "Bengaluru",
+        "Bhopal",
+        "Bhubaneswar",
+        "Bikaner",
+        "Lucknow",
+        "Mumbai",
+        "Talcher"
+      ]
+    },
+    {
+      "n": 3279,
+      "train": 26622,
+      "lastRelease": "2026-08-27 00:00:43",
+      "start": "2026-10-09",
+      "end": "2026-10-30",
+      "trainCities": [
+        "Ahmedabad",
+        "Asansol",
+        "Bengaluru",
+        "Bhopal",
+        "Bhubaneswar",
+        "Bikaner",
+        "Chandrapur",
+        "Hisar",
+        "Hubballi",
+        "Hyderabad",
+        "Kolkata",
+        "Korba",
+        "Lucknow",
+        "Mumbai",
+        "Purnia",
+        "Raipur",
+        "Shillong",
+        "Srinagar",
+        "Talcher"
+      ],
+      "cities": [
+        "Ajmer",
+        "Bagalkot",
+        "Baghpat",
+        "Bahadurgarh",
+        "Ballabgarh",
+        "Bettiah",
+        "Bhiwadi",
+        "Bhiwani",
+        "Bulandshahr",
+        "Buxar",
+        "Charkhi Dadri",
+        "Dharuhera",
+        "Gummidipoondi",
+        "Hapur",
+        "Jind",
+        "Kaithal",
+        "Karnal",
+        "Katni",
+        "Khurja",
+        "Kolhapur",
+        "Kurukshetra",
+        "Manesar",
+        "Motihari",
+        "Muzaffarnagar",
+        "Muzaffarpur",
+        "Nanded",
+        "Narnaul",
+        "Pali",
+        "Palwal",
+        "Parbhani",
+        "Rohtak",
+        "Sikar",
+        "Silchar",
+        "Sivasagar",
+        "Siwan",
+        "Sonipat",
+        "Udaipur"
+      ]
+    },
+    {
+      "n": 1876,
+      "train": 43360,
+      "lastRelease": "2026-10-26 00:00:50",
+      "start": "2026-11-02",
+      "end": "2026-11-19",
+      "trainCities": [
+        "Ahmedabad",
+        "Ajmer",
+        "Akola",
+        "Ambala",
+        "Amritsar",
+        "Angul",
+        "Asansol",
+        "Aurangabad",
+        "Baddi",
+        "Baghpat",
+        "Bahadurgarh",
+        "Balasore",
+        "Ballabgarh",
+        "Bareilly",
+        "Baripada",
+        "Barmer",
+        "Bathinda",
+        "Bengaluru",
+        "Bettiah",
+        "Bhilai",
+        "Bhilwara",
+        "Bhiwadi",
+        "Bhiwani",
+        "Bhopal",
+        "Bhubaneswar",
+        "Bikaner",
+        "Boisar",
+        "Bulandshahr",
+        "Bundi",
+        "Buxar",
+        "Byasanagar",
+        "Chamarajanagar",
+        "Chandrapur",
+        "Charkhi Dadri",
+        "Chennai",
+        "Chikkaballapur",
+        "Chittoor",
+        "Cuttack",
+        "Damoh",
+        "Dausa",
+        "Delhi",
+        "Dewas",
+        "Dharuhera",
+        "Durgapur",
+        "Eloor",
+        "Fatehabad",
+        "Gaya",
+        "Gorakhpur",
+        "Gummidipoondi",
+        "Hajipur",
+        "Haldia",
+        "Hanumangarh",
+        "Hapur",
+        "Hisar",
+        "Hubballi",
+        "Jabalpur",
+        "Jaipur",
+        "Jalandhar",
+        "Jalgaon",
+        "Jhansi",
+        "Jind",
+        "Kaithal",
+        "Kannur",
+        "Karnal",
+        "Katni",
+        "Keonjhar",
+        "Khanna",
+        "Khurja",
+        "Kohima",
+        "Kolhapur",
+        "Kolkata",
+        "Korba",
+        "Kurukshetra",
+        "Lucknow",
+        "Ludhiana",
+        "Mandi Gobindgarh",
+        "Mandideep",
+        "Manesar",
+        "Meerut",
+        "Moradabad",
+        "Motihari",
+        "Mumbai",
+        "Muzaffarnagar",
+        "Muzaffarpur",
+        "Mysuru",
+        "Nagaon",
+        "Nagpur",
+        "Nalbari",
+        "Nanded",
+        "Narnaul",
+        "Pali",
+        "Palwal",
+        "Panchkula",
+        "Panipat",
+        "Parbhani",
+        "Patiala",
+        "Prayagraj",
+        "Puducherry",
+        "Raipur",
+        "Rajamahendravaram",
+        "Rohtak",
+        "Samastipur",
+        "Sasaram",
+        "Shillong",
+        "Sikar",
+        "Silchar",
+        "Sirsa",
+        "Sivasagar",
+        "Siwan",
+        "Sonipat",
+        "Sri Ganganagar",
+        "Srinagar",
+        "Talcher",
+        "Thrissur",
+        "Tirupati",
+        "Udaipur",
+        "Varanasi",
+        "Vijayawada"
+      ],
+      "cities": [
+        "Agra",
+        "Anantapur",
+        "Ankleshwar",
+        "Barbil",
+        "Begusarai",
+        "Bhagalpur",
+        "Bileipada",
+        "Brajrajnagar",
+        "Chikkamagaluru",
+        "Firozabad",
+        "Gangtok",
+        "Gwalior",
+        "Katihar",
+        "Koppal",
+        "Munger",
+        "Nashik",
+        "Pithampur",
+        "Rourkela",
+        "Saharsa",
+        "Shivamogga",
+        "Udupi",
+        "Vapi"
+      ]
+    },
+    {
+      "n": 2534,
+      "train": 49436,
+      "lastRelease": "2026-11-19 00:00:50",
+      "start": "2026-11-22",
+      "end": "2026-12-12",
+      "trainCities": [
+        "Agra",
+        "Ahmedabad",
+        "Ajmer",
+        "Amritsar",
+        "Anantapur",
+        "Angul",
+        "Ankleshwar",
+        "Asansol",
+        "Bagalkot",
+        "Baghpat",
+        "Bahadurgarh",
+        "Ballabgarh",
+        "Barbil",
+        "Bareilly",
+        "Bathinda",
+        "Begusarai",
+        "Bengaluru",
+        "Bettiah",
+        "Bhagalpur",
+        "Bhilai",
+        "Bhilwara",
+        "Bhiwadi",
+        "Bhiwani",
+        "Bhopal",
+        "Bhubaneswar",
+        "Bikaner",
+        "Bileipada",
+        "Boisar",
+        "Brajrajnagar",
+        "Bulandshahr",
+        "Bundi",
+        "Buxar",
+        "Chandrapur",
+        "Charkhi Dadri",
+        "Chennai",
+        "Chikkaballapur",
+        "Chikkamagaluru",
+        "Cuttack",
+        "Dausa",
+        "Delhi",
+        "Dewas",
+        "Dharuhera",
+        "Durgapur",
+        "Firozabad",
+        "Gangtok",
+        "Gaya",
+        "Gummidipoondi",
+        "Gwalior",
+        "Hajipur",
+        "Hapur",
+        "Hubballi",
+        "Hyderabad",
+        "Jaipur",
+        "Jalandhar",
+        "Jalgaon",
+        "Jhansi",
+        "Jind",
+        "Kaithal",
+        "Kannur",
+        "Karnal",
+        "Katihar",
+        "Katni",
+        "Keonjhar",
+        "Khurja",
+        "Kohima",
+        "Kolhapur",
+        "Koppal",
+        "Korba",
+        "Kota",
+        "Kurukshetra",
+        "Lucknow",
+        "Ludhiana",
+        "Mandideep",
+        "Manesar",
+        "Meerut",
+        "Moradabad",
+        "Motihari",
+        "Mumbai",
+        "Munger",
+        "Muzaffarnagar",
+        "Muzaffarpur",
+        "Mysuru",
+        "Nagpur",
+        "Nalbari",
+        "Nanded",
+        "Narnaul",
+        "Nashik",
+        "Pali",
+        "Palwal",
+        "Panipat",
+        "Parbhani",
+        "Pithampur",
+        "Puducherry",
+        "Purnia",
+        "Raipur",
+        "Rajamahendravaram",
+        "Ramanagara",
+        "Rohtak",
+        "Rourkela",
+        "Saharsa",
+        "Samastipur",
+        "Sasaram",
+        "Shivamogga",
+        "Sikar",
+        "Silchar",
+        "Singrauli",
+        "Sivasagar",
+        "Siwan",
+        "Sonipat",
+        "Sri Ganganagar",
+        "Srinagar",
+        "Talcher",
+        "Udaipur",
+        "Udupi",
+        "Vapi",
+        "Varanasi",
+        "Vijayawada"
+      ],
+      "cities": [
+        "Akola",
+        "Ambala",
+        "Aurangabad",
+        "Baddi",
+        "Balasore",
+        "Baripada",
+        "Barmer",
+        "Byasanagar",
+        "Chamarajanagar",
+        "Chittoor",
+        "Damoh",
+        "Eloor",
+        "Fatehabad",
+        "Gorakhpur",
+        "Haldia",
+        "Hanumangarh",
+        "Jabalpur",
+        "Khanna",
+        "Mandi Gobindgarh",
+        "Nagaon",
+        "Panchkula",
+        "Patiala",
+        "Perundurai",
+        "Prayagraj",
+        "Sagar",
+        "Sirsa",
+        "Thrissur",
+        "Tirupati",
+        "Yamuna Nagar"
+      ]
+    }
+  ],
+  "cities": [
+    "Agra",
+    "Ahmedabad",
+    "Ajmer",
+    "Akola",
+    "Ambala",
+    "Amritsar",
+    "Anantapur",
+    "Angul",
+    "Ankleshwar",
+    "Asansol",
+    "Aurangabad",
+    "Baddi",
+    "Bagalkot",
+    "Baghpat",
+    "Bahadurgarh",
+    "Balasore",
+    "Ballabgarh",
+    "Barbil",
+    "Bareilly",
+    "Baripada",
+    "Barmer",
+    "Bathinda",
+    "Begusarai",
+    "Bengaluru",
+    "Bettiah",
+    "Bhagalpur",
+    "Bhilai",
+    "Bhilwara",
+    "Bhiwadi",
+    "Bhiwani",
+    "Bhopal",
+    "Bhubaneswar",
+    "Bikaner",
+    "Bileipada",
+    "Boisar",
+    "Brajrajnagar",
+    "Bulandshahr",
+    "Bundi",
+    "Buxar",
+    "Byasanagar",
+    "Chamarajanagar",
+    "Chandrapur",
+    "Charkhi Dadri",
+    "Chennai",
+    "Chikkaballapur",
+    "Chikkamagaluru",
+    "Chittoor",
+    "Cuttack",
+    "Damoh",
+    "Dausa",
+    "Delhi",
+    "Dewas",
+    "Dharuhera",
+    "Durgapur",
+    "Eloor",
+    "Fatehabad",
+    "Firozabad",
+    "Gangtok",
+    "Gaya",
+    "Gorakhpur",
+    "Gummidipoondi",
+    "Gwalior",
+    "Hajipur",
+    "Haldia",
+    "Hanumangarh",
+    "Hapur",
+    "Hisar",
+    "Hubballi",
+    "Hyderabad",
+    "Jabalpur",
+    "Jaipur",
+    "Jalandhar",
+    "Jalgaon",
+    "Jhansi",
+    "Jind",
+    "Kaithal",
+    "Kannur",
+    "Karnal",
+    "Katihar",
+    "Katni",
+    "Keonjhar",
+    "Khanna",
+    "Khurja",
+    "Kohima",
+    "Kolhapur",
+    "Kolkata",
+    "Koppal",
+    "Korba",
+    "Kota",
+    "Kurukshetra",
+    "Lucknow",
+    "Ludhiana",
+    "Mandi Gobindgarh",
+    "Mandideep",
+    "Manesar",
+    "Meerut",
+    "Moradabad",
+    "Motihari",
+    "Mumbai",
+    "Munger",
+    "Muzaffarnagar",
+    "Muzaffarpur",
+    "Mysuru",
+    "Nagaon",
+    "Nagpur",
+    "Nalbari",
+    "Nanded",
+    "Narnaul",
+    "Nashik",
+    "Pali",
+    "Palwal",
+    "Panchkula",
+    "Panipat",
+    "Parbhani",
+    "Patiala",
+    "Perundurai",
+    "Pithampur",
+    "Prayagraj",
+    "Puducherry",
+    "Purnia",
+    "Raipur",
+    "Rajamahendravaram",
+    "Ramanagara",
+    "Rohtak",
+    "Rourkela",
+    "Sagar",
+    "Saharsa",
+    "Samastipur",
+    "Sasaram",
+    "Shillong",
+    "Shivamogga",
+    "Sikar",
+    "Silchar",
+    "Singrauli",
+    "Sirsa",
+    "Sivasagar",
+    "Siwan",
+    "Sonipat",
+    "Sri Ganganagar",
+    "Srinagar",
+    "Talcher",
+    "Thrissur",
+    "Tirupati",
+    "Udaipur",
+    "Udupi",
+    "Vapi",
+    "Varanasi",
+    "Vijayawada",
+    "Yamuna Nagar"
+  ],
+  "latest": "2026-12-16 00:00:50",
+  "training": {
+    "all": {
+      "n": 70378,
+      "mae": 15.381612380794056,
+      "rmse": 29.887670351980002,
+      "bias": -2.3803435804941864
+    },
+    "ordinary": {
+      "n": 52501,
+      "mae": 9.920492171749144,
+      "rmse": 14.264369686151287,
+      "bias": 4.833518215938995
+    },
+    "high": {
+      "n": 17877,
+      "mae": 31.419777178862343,
+      "rmse": 54.02844188413901,
+      "bias": -23.565942851878564,
+      "hits": 12489,
+      "falseAlarms": 3977
+    },
+    "severe": {
+      "n": 6208,
+      "mae": 56.56628133822609,
+      "rmse": 85.9744743676716,
+      "bias": -50.763318310041015,
+      "hits": 2528,
+      "falseAlarms": 942
+    }
+  },
+  "frozen": "c4ab55318dac6427a86b68bd1e8bc34d330d2ef4f26227fbb3a03367eccbff7a"
+}

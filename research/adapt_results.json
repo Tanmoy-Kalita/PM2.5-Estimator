@@ -1,0 +1,236 @@
+{
+  "before": {
+    "all": {
+      "n": 6546,
+      "mae": 17.784032276006457,
+      "rmse": 31.353161124877133,
+      "bias": -5.314515094026419
+    },
+    "ordinary": {
+      "n": 4183,
+      "mae": 11.006691062929502,
+      "rmse": 15.324696515754768,
+      "bias": 5.173636198885257
+    },
+    "high": {
+      "n": 2363,
+      "mae": 29.781331596489277,
+      "rmse": 48.03586707369817,
+      "bias": -23.88071774246042,
+      "hits": 1568,
+      "falseAlarms": 397
+    },
+    "severe": {
+      "n": 780,
+      "mae": 54.59317237921045,
+      "rmse": 77.53023989176984,
+      "bias": -50.62682079959286,
+      "hits": 257,
+      "falseAlarms": 94,
+      "recall": 0.3294871794871795,
+      "precision": 0.7321937321937322,
+      "falsePositiveRate": 0.016302462712452306
+    }
+  },
+  "after": {
+    "all": {
+      "n": 6546,
+      "mae": 17.552973071470834,
+      "rmse": 31.129824156038524,
+      "bias": -3.5694111588908863
+    },
+    "ordinary": {
+      "n": 4183,
+      "mae": 11.616816609892147,
+      "rmse": 15.846010558496845,
+      "bias": 7.929799899993723
+    },
+    "high": {
+      "n": 2363,
+      "mae": 28.061200950769884,
+      "rmse": 47.3288660139896,
+      "bias": -23.92539925000994,
+      "hits": 1707,
+      "falseAlarms": 520
+    },
+    "severe": {
+      "n": 780,
+      "mae": 54.632762541615,
+      "rmse": 78.0939326135022,
+      "bias": -53.048063250597025,
+      "hits": 237,
+      "falseAlarms": 56,
+      "recall": 0.3038461538461538,
+      "precision": 0.8088737201365188,
+      "falsePositiveRate": 0.009712105445716268
+    }
+  },
+  "flag": {
+    "n": 780,
+    "hits": 237,
+    "falseAlarms": 56,
+    "recall": 0.3038461538461538,
+    "precision": 0.8088737201365188,
+    "falsePositiveRate": 0.009712105445716268
+  },
+  "approved": false,
+  "quality": {
+    "flaggedDays": 54,
+    "flaggedHours": 930,
+    "insufficientDays": 64,
+    "byCity": {
+      "Kalyan": 5,
+      "Belapur": 10,
+      "Virar": 9,
+      "Bhiwandi": 5,
+      "Pampore": 1,
+      "Eluru": 1,
+      "Khora": 10,
+      "Fatehpur Sikri": 9,
+      "Kakinada": 4
+    }
+  },
+  "filtered": {
+    "before": {
+      "all": {
+        "n": 5616,
+        "mae": 17.593996097831745,
+        "rmse": 31.193262679252317,
+        "bias": -5.689744107590206
+      },
+      "ordinary": {
+        "n": 3786,
+        "mae": 10.718093849648401,
+        "rmse": 15.03328565138048,
+        "bias": 4.6325493499880555
+      },
+      "high": {
+        "n": 1830,
+        "mae": 31.819223371942197,
+        "rmse": 50.184596400657846,
+        "bias": -27.045046309989818,
+        "hits": 1171,
+        "falseAlarms": 323
+      },
+      "severe": {
+        "n": 631,
+        "mae": 57.74112220451821,
+        "rmse": 79.59752924420192,
+        "bias": -55.568985592337015,
+        "hits": 185,
+        "falseAlarms": 66,
+        "recall": 0.2931854199683043,
+        "precision": 0.7370517928286853,
+        "falsePositiveRate": 0.013239719157472418
+      }
+    },
+    "after": {
+      "all": {
+        "n": 5616,
+        "mae": 17.446360864435714,
+        "rmse": 30.97984773160706,
+        "bias": -3.2191723078459966
+      },
+      "ordinary": {
+        "n": 3786,
+        "mae": 11.410981378129222,
+        "rmse": 15.622710476930077,
+        "bias": 7.648903858714247
+      },
+      "high": {
+        "n": 1830,
+        "mae": 29.932670555777996,
+        "rmse": 49.40031567343347,
+        "bias": -25.703618409811614,
+        "hits": 1303,
+        "falseAlarms": 434
+      },
+      "severe": {
+        "n": 631,
+        "mae": 57.61353020477354,
+        "rmse": 80.0590378449982,
+        "bias": -55.76260293272894,
+        "hits": 174,
+        "falseAlarms": 39,
+        "recall": 0.2757527733755943,
+        "precision": 0.8169014084507042,
+        "falsePositiveRate": 0.0078234704112337
+      }
+    },
+    "flag": {
+      "n": 631,
+      "hits": 174,
+      "falseAlarms": 39,
+      "recall": 0.2757527733755943,
+      "precision": 0.8169014084507042,
+      "falsePositiveRate": 0.0078234704112337
+    }
+  },
+  "gain": {
+    "n": 6546,
+    "cities": 41,
+    "better": 26,
+    "maeReduction": 0.2310592045356207,
+    "interval": [
+      -0.14196809428219434,
+      0.6093973691254811
+    ]
+  },
+  "extremeGain": {
+    "n": 780,
+    "cities": 25,
+    "better": 16,
+    "maeReduction": -0.03959016240454634,
+    "interval": [
+      -1.9214396182615125,
+      1.8095908418181021
+    ]
+  },
+  "cities": [
+    "Ambernath",
+    "Badlapur",
+    "Baran",
+    "Beed",
+    "Belapur",
+    "Bhiwandi",
+    "Chhal",
+    "Dharwad",
+    "Dombivli",
+    "Dungarpur",
+    "Eluru",
+    "Fatehpur Sikri",
+    "Greater Noida",
+    "Hingoli",
+    "Jalore",
+    "Kakinada",
+    "Kalyan",
+    "Khairthal",
+    "Khora",
+    "Kunjemura",
+    "Kurnool",
+    "Machilipatnam",
+    "Mahad",
+    "Malegaon",
+    "Manguraha",
+    "Milupara",
+    "Mira-Bhayandar",
+    "Navi Mumbai",
+    "Nellore",
+    "Pampore",
+    "Panchgaon",
+    "Paradeep",
+    "Pimpri Chinchwad",
+    "Pratapgarh",
+    "Satara",
+    "Srikakulam",
+    "Thane",
+    "Tumidih",
+    "Ulhasnagar",
+    "Virar",
+    "Vrindavan"
+  ],
+  "fallback": 0,
+  "hash": "c4ab55318dac6427a86b68bd1e8bc34d330d2ef4f26227fbb3a03367eccbff7a",
+  "start": "2026-12-17",
+  "end": "2026-12-28"
+}

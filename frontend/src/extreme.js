@@ -19,8 +19,8 @@ export function landAt(bytes, point) {
 }
 
 let land;
-async function readLand(hash) {
-  const r = await fetch("./land.bin.gz", { signal: AbortSignal.timeout(9000) });
+export async function readLayer(url, hash) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(9000) });
   if (!r.ok) throw Error();
   const compressed = await r.arrayBuffer();
   const digest = Array.from(
@@ -35,7 +35,7 @@ async function readLand(hash) {
 }
 export async function getLand(hash) {
   if (!hash) return null;
-  land ??= readLand(hash).catch(() => {
+  land ??= readLayer("./land.bin.gz", hash).catch(() => {
     land = null;
     return null;
   });

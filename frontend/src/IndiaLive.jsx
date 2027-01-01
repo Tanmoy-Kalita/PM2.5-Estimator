@@ -1,3 +1,4 @@
+import { SeasonProfile } from "./SeasonProfile";
 import { comparisonLabel } from "./extreme.js";
 import React, { useState, useRef, useEffect } from "react";
 import {
@@ -323,6 +324,10 @@ export default function IndiaLive({ hourly, monitors, onRecord, onReady }) {
             The model excludes provider PM₂.₅.
           </small>
           <WeatherReadings values={loaded.weather} />
+          <SeasonProfile
+            key={loaded.point.lat + "," + loaded.point.lon + loaded.stamp}
+            snapshot={loaded}
+          />
           {loaded.fires && (
             <details className="weatherPanel firePanel">
               <summary>
@@ -596,11 +601,13 @@ export function StationHistory({ row, model, local, onMatch }) {
 export function RegionalResult({ row, hourly, comparison }) {
   const { result: r } = row;
   const enhanced = r.model === "weather",
-    report = r.updated
-      ? hourly.extreme.results
-      : enhanced
-        ? hourly.weather.results
-        : hourly.results;
+    report = r.phase5
+      ? hourly.extreme.phase5.results
+      : r.updated
+        ? hourly.extreme.results
+        : enhanced
+          ? hourly.weather.results
+          : hourly.results;
   return (
     <div className="result region">
       <div className="view">

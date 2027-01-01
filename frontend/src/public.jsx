@@ -1,3 +1,4 @@
+import PhaseStudy from "./PhaseStudy";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -1128,6 +1129,7 @@ function Report({ model }) {
             ))}
           </select>
         </div>
+        {key === "hourly" && <PhaseStudy study={hourly.extreme.phase5} />}
         <p>
           Five expanding time folds
           {["india", "hourly"].includes(key) ? " with unseen cities" : ""} ·
@@ -1713,15 +1715,24 @@ function StationStudy({ details: r }) {
 const root = createRoot(document.getElementById("root"));
 root.render(<p className="loading">Loading the models…</p>);
 Promise.all(
-  ["study", "india", "hourly", "monitors", "station", "weather", "extreme"].map(
-    (k) =>
-      fetch("./" + k + ".json", { cache: "no-cache" }).then((r) => {
-        if (!r.ok) throw Error();
-        return r.json();
-      }),
+  [
+    "study",
+    "india",
+    "hourly",
+    "monitors",
+    "station",
+    "weather",
+    "extreme",
+    "phase5",
+  ].map((k) =>
+    fetch("./" + k + ".json", { cache: "no-cache" }).then((r) => {
+      if (!r.ok) throw Error();
+      return r.json();
+    }),
   ),
 )
-  .then(([s, india, live, stations, station, weather, extreme]) => {
+  .then(([s, india, live, stations, station, weather, extreme, phase5]) => {
+    extreme.phase5 = phase5;
     if (live.schema !== 1 || !live.model || !stations.stations) throw Error();
     if (!weather?.model || weather.schema !== 1) throw Error();
     hourly = {

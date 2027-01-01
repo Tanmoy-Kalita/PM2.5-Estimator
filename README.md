@@ -1,10 +1,14 @@
 # AirRecover · PM2.5 Estimator
 
-[Open the live estimator](https://tanmoy-kalita.github.io/PM2.5-Estimator/) · [Winter estimates and extreme hours](research/EXTREMES.md) · [Weather and peak validation](research/WEATHER.md) · [Station history and peaks](research/PEAKS.md) · [Regional study](research/HOURLY.md) · [Daily India study](research/INDIA.md) · [Pune study](research/STUDY.md) · [Pune metrics](research/results.json) · [Release checks](research/HOURLY.md#release-checks)
+[Open the live estimator](https://tanmoy-kalita.github.io/PM2.5-Estimator/) · [Phase 5 validation](research/PHASE5.md) · [Winter estimates and extreme hours](research/EXTREMES.md) · [Weather and peak validation](research/WEATHER.md) · [Station history and peaks](research/PEAKS.md) · [Regional study](research/HOURLY.md) · [Daily India study](research/INDIA.md) · [Pune study](research/STUDY.md) · [Pune metrics](research/results.json) · [Release checks](research/HOURLY.md#release-checks)
 
 AirRecover predicts hourly PM2.5 across India, compares estimates with nearby monitors and fills missing daily station readings. Choose a city or coordinates under **Live Data**, click **Fetch Live Data**, review the inputs and click **Predict PM2.5**. For your own measurements, open **Upload CSV**. Your file stays on your device.
 
 [![AirRecover comparing hourly predictions with reported PM2.5 in Guwahati](docs/india.png)](https://tanmoy-kalita.github.io/PM2.5-Estimator/)
+
+## Phase 5 findings
+
+Open **How does pollution change here?** after fetching a location to explore monthly PM2.5 estimates from 2021–22. The chart uses [Kawano et al.’s 10 km historical dataset](https://doi.org/10.5281/zenodo.13694585). Select **Model study** to inspect the new comparisons. The [regional, station and nearby-monitor trials](research/PHASE5.md) cut false alarms but caught fewer extreme hours. The live prediction models and thresholds remain unchanged.
 
 ## Live Data
 

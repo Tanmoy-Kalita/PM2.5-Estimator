@@ -951,11 +951,11 @@ details table {
   gap: 10px 16px;
   margin: 2px 0 14px;
 }
-.features span {
+.features > div > span {
   font-size: 12px;
   color: var(--muted);
 }
-.features b {
+.features > div > span > b {
   font-size: 14px;
   color: var(--ink);
   margin-left: 7px;
@@ -1060,10 +1060,10 @@ details table {
   .matchedValues strong {
     font-size: 20px;
   }
-  .features span {
+  .features > div > span {
     display: grid;
   }
-  .features b {
+  .features > div > span > b {
     margin: 0;
   }
   .pairs th,
@@ -1479,4 +1479,93 @@ details table {
 .peakSignal p {
   font-size: 0.9rem;
   margin: 0.6rem 0 0;
+}
+.season {
+  margin: 0.7rem 0;
+  padding: 0.9rem 1rem;
+  background: #f2f8f6;
+  border: 1px solid #dceae5;
+  border-radius: 14px;
+}
+.season summary {
+  cursor: pointer;
+  color: #11594d;
+  font-weight: 650;
+}
+.season summary small {
+  display: block;
+  margin: 0.25rem 0 0;
+  font-weight: 450;
+}
+.seasonValue {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.35rem;
+  margin: 1rem 0 0.5rem;
+  font-size: 0.9rem;
+}
+.seasonBars {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: end;
+  gap: 2px;
+  border-bottom: 1px solid #dceae5;
+}
+.seasonBars button {
+  font: inherit;
+  color: #345851;
+  background: transparent;
+  border: none;
+  padding: 0 0 6px;
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  font-size: clamp(0.62rem, 1vw, 0.8rem);
+  cursor: pointer;
+  height: 112px;
+  gap: 4px;
+}
+.seasonBars button span {
+  background: #85c0b3;
+  border-radius: 4px 4px 0 0;
+  width: 76%;
+}
+.seasonBars button:is(:hover, [aria-pressed="true"]) span {
+  background: #086c5d;
+}
+.seasonBars button[aria-pressed="true"] {
+  color: #005a4a;
+  font-weight: 750;
+}
+.season p {
+  font-size: 0.84rem;
+  line-height: 1.5;
+  margin: 0.7rem 0 0;
+}
+@media (max-width: 410px) {
+  .season {
+    padding: 0.8rem 0.55rem;
+  }
+  .seasonBars button {
+    font-size: 0.55rem;
+  }
+}
+.phaseStudy {
+  margin: 1.25rem 0;
+  padding: 1rem;
+  background: #f3f9f7;
+  border-radius: 14px;
+  border: 1px solid #cde3dc;
+}
+.phaseStudy summary {
+  font-weight: 650;
+  cursor: pointer;
+  color: #075a4d;
+}
+.phaseStudy h3 {
+  margin: 1.4rem 0 0.4rem;
+}
+.phaseStudy .scroll {
+  background: white;
 }
