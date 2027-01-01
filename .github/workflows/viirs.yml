@@ -1,0 +1,24 @@
+name: Sample NOAA archive
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/viirs]
+    paths: ['.github/workflows/viirs.yml']
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==2.2.6 h5py==3.14.0 requests==2.32.5
+      - run: python -u research/viirs_sample.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aerosol-sample
+          path: sample.tmp
+          retention-days: 14
