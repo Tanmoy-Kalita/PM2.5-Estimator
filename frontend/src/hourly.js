@@ -5,6 +5,7 @@ import {
   offsets,
   earlier,
 } from "./station.js";
+import { fetchWeather, weatherAt } from "./weather.js";
 import Papa from "papaparse";
 import { get, score, unit } from "./inference.js";
 
@@ -129,11 +130,25 @@ async function forecasts(point, from, to, signal) {
   return out;
 }
 
-export async function fetchRegional(point, signal, monitors) {
+async function regionalInputs(point, from, to, signal, enhanced) {
+  if (!enhanced) return forecasts(point, from, to, signal);
+  const start = earlier(from, 1);
+  const [air, weather] = await Promise.all([
+    forecasts(point, start, to, signal),
+    fetchWeather(point, start, to, signal),
+  ]);
+  if (weather)
+    for (const [stamp, record] of air) {
+      if (stamp.slice(0, 10) >= from)
+        record.weather = weatherAt(point, stamp, air, weather);
+    }
+  return air;
+}
+export async function fetchRegional(point, signal, monitors, enhanced = false) {
   const stamp = istHour(),
     date = stamp.slice(0, 10),
     day = earlier(date, 1);
-  const hours = await forecasts(point, day, date, signal);
+  const hours = await regionalInputs(point, day, date, signal, enhanced);
   const current = hours.get(stamp);
   if (!current)
     fail("Inputs for the current hour are unavailable. Try again later.");
@@ -152,13 +167,24 @@ export async function fetchRegional(point, signal, monitors) {
     yesterday,
   };
 }
+export function scoreSnapshot(model, record) {
+  if (!record.weather || !model.enhanced)
+    return predictHour(model, record.stamp, record.inputs);
+  const x = { ...record.weather, ...hourVector(record.stamp, record.inputs) };
+  const selected = model.enhanced;
+  if (!selected.order.every((k) => Number.isFinite(x[k])))
+    throw Error("Incomplete weather inputs.");
+  return score(selected, x, "weather");
+}
 export function predictRegional(model, snapshot, scenario = null) {
   const { yesterday, ...base } = snapshot;
   const inputs = scenario ?? base.inputs;
-  const result = predictHour(model, base.stamp, inputs);
+  const result = scenario
+    ? predictHour(model, base.stamp, inputs)
+    : scoreSnapshot(model, base);
   const values =
     !scenario && yesterday?.every(Boolean)
-      ? yesterday.map((h) => predictHour(model, h.stamp, h.inputs).estimate)
+      ? yesterday.map((h) => scoreSnapshot(model, h).estimate)
       : null;
   return {
     ...base,
@@ -346,7 +372,13 @@ export async function stationCheck(
         [date, today].flatMap((d) => offsets.map((n) => earlier(d, n))),
       ),
     ];
-    const grid = await forecasts(point, earlier(date, 16), today, signal);
+    const grid = await regionalInputs(
+      point,
+      earlier(date, 16),
+      today,
+      signal,
+      !!model.enhanced,
+    );
     const history = new Map();
     if (local)
       await Promise.all(
@@ -383,7 +415,7 @@ export async function stationCheck(
     for (const [time, base] of grid) {
       if (!time.startsWith(date + "T")) continue;
       const prediction = estimateAtStation(local, site, base, history);
-      const regional = predictHour(model, time, base.inputs);
+      const regional = scoreSnapshot(model, base);
       output.set(time, {
         result: prediction ?? regional,
         regional: regional.estimate,

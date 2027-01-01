@@ -1,6 +1,6 @@
 # AirRecover · PM2.5 Estimator
 
-[Open the live estimator](https://tanmoy-kalita.github.io/PM2.5-Estimator/) · [Station history and peaks](research/PEAKS.md) · [Regional study](research/HOURLY.md) · [Daily India study](research/INDIA.md) · [Pune study](research/STUDY.md) · [Pune metrics](research/results.json) · [Release checks](research/HOURLY.md#release-checks)
+[Open the live estimator](https://tanmoy-kalita.github.io/PM2.5-Estimator/) · [Weather and peak validation](research/WEATHER.md) · [Station history and peaks](research/PEAKS.md) · [Regional study](research/HOURLY.md) · [Daily India study](research/INDIA.md) · [Pune study](research/STUDY.md) · [Pune metrics](research/results.json) · [Release checks](research/HOURLY.md#release-checks)
 
 AirRecover predicts hourly PM2.5 across India, compares estimates with nearby monitors and fills missing daily station readings. Choose a city or coordinates under **Live Data**, click **Fetch Live Data**, review the inputs and click **Predict PM2.5**. For your own measurements, open **Upload CSV**. Your file stays on your device.
 
@@ -8,7 +8,7 @@ AirRecover predicts hourly PM2.5 across India, compares estimates with nearby mo
 
 ## Live Data
 
-**Live Data** opens with an India-wide search for the current hour. Fetching retrieves seven regional inputs from [CAMS via Open-Meteo](https://open-meteo.com/en/docs/air-quality-api). The request excludes provider PM2.5. Prediction runs a 96-tree gradient boosting regressor in the browser. For a nearby monitor with sufficient earlier reports, a second model estimates the adjustment to its historical profile. The chart compares predictions with delayed [OpenAQ reports](https://docs.openaq.org/aws/about) at matching locations and hours. Hover, tap or use arrow keys to inspect hourly values and absolute error.
+**Live Data** opens with an India-wide search for the current hour. Fetching retrieves seven regional inputs from [CAMS via Open-Meteo](https://open-meteo.com/en/docs/air-quality-api). The request excludes provider PM2.5. The browser combines these inputs with [NOAA GFS weather via Open-Meteo](https://open-meteo.com/en/docs/gfs-api), local terrain and the last 24 hours of air trends. A 96-tree CatBoost model makes the prediction on your device. Expand **Local weather and air trends** to inspect conditions. Manual scenarios and incomplete weather or trend records use the previous regional model. For a nearby monitor with sufficient earlier reports, a second model estimates the adjustment to its historical profile. The chart compares predictions with delayed [OpenAQ reports](https://docs.openaq.org/aws/about) at matching locations and hours. Hover, tap or use arrow keys to inspect hourly values and absolute error.
 
 To explore the daily study, choose **Try a daily example from Pune** under **How it works**. It uses the last complete regional day or a qualifying archived day from one of four stations. Fetching and scoring are separate here too. The app chooses the daily model based on the available readings.
 
@@ -38,15 +38,19 @@ Use one row per station and completed day in India. Concentrations are in µg/m�
 
 ## What the evidence supports
 
-The [current regional model](research/PHASE2.md) trained on 46,889 hourly reports across 28 cities. On 5,759 later hours across 12 additional cities, mean absolute error fell in nine cities. Peak estimates still tend to be low. The small overall change is uncertain across cities.
+The [weather model](research/WEATHER.md) trained on 46,374 hours across 28 cities. On 5,583 later hours in 12 new locations, without local monitor history, MAE fell from 23.45 to 21.89 µg/m³. Above 60 µg/m³ it fell from 45.86 to 41.17 and above 100 from 80.23 to 68.83. Only 162 of 602 hours above 100 were detected, with 75 false alarms. Results varied by location. Do not rely on this estimator for alerts.
+
+### Earlier Phase 2 comparison
+
+The [Phase 2 regional model](research/PHASE2.md) trained on 46,889 hourly reports across 28 cities. On 5,759 later hours across 12 additional cities, mean absolute error fell in nine cities. Peak estimates still tend to be low. The small overall change is uncertain across cities.
 
 | Hourly estimation method | MAE | RMSE | MAE above 60 µg/m³ |
 | --- | ---: | ---: | ---: |
 | Previous regional model | 17.87 | 29.43 | 34.50 |
-| Current regional model | 17.77 | 29.41 | 34.13 |
-| Current model with station history where available | 14.61 | 26.68 | 27.70 |
+| Phase 2 regional model | 17.77 | 29.41 | 34.13 |
+| Phase 2 with station history where available | 14.61 | 26.68 | 27.70 |
 
-All errors are in µg/m³. The station correction was already available in the prior version. The [earlier station study](research/PEAKS.md) and [original regional study](research/HOURLY.md) use different test samples. The [new results](research/release.json) include errors by city, peak bias, fold scores and uncertainty estimates.
+All errors are in µg/m³. The station correction was already available in the prior version. The [earlier station study](research/PEAKS.md) and [original regional study](research/HOURLY.md) use different test samples. The [Phase 2 results](research/release.json) include errors by city, peak bias, fold scores and uncertainty estimates.
 
 For private uploads the browser selects ridge regularization using prior errors and estimates a range for each prediction. [Paired comparisons](research/file_results.json) on 161 station-days from six external stations showed a decrease in MAE from 7.20 to 7.04 µg/m³. Review the file accuracy panel for performance on your measurements.
 

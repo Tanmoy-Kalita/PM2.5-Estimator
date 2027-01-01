@@ -17,6 +17,7 @@ import {
 import { unit, fields } from "./inference";
 import { signals } from "./hourly";
 import { additional } from "./india";
+import { weatherLabels } from "./weather";
 import "./run.css";
 
 const labels = {
@@ -34,6 +35,7 @@ const labels = {
 const feature = (k) =>
   labels[k] ||
   signals[k] ||
+  weatherLabels[k] ||
   fields[k]?.[0] ||
   additional[k]?.[0] ||
   (k.startsWith("site_") ? "Station " + k.slice(5) : k);
@@ -47,9 +49,11 @@ export function ModelRun({ result }) {
     station = result.model === "station";
   const name = station
     ? "Residual gradient boosting"
-    : forest
-      ? "Gradient boosting regressor"
-      : "Ridge regression";
+    : result.model === "weather"
+      ? "CatBoost · weather and air trends"
+      : forest
+        ? "Gradient boosting regressor"
+        : "Ridge regression";
   return (
     <div className="modelRun">
       <div className="runTitle">

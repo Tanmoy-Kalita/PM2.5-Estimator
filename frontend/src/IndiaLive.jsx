@@ -19,6 +19,57 @@ import {
 import { datestr, fmt, unit, number } from "./inference";
 import { ModelRun, Predict, EditButton, EditFields } from "./ModelRun";
 import Landscape from "./Landscape";
+import { weatherFields, weatherLabels } from "./weather";
+
+function WeatherReadings({ values: w }) {
+  if (!w)
+    return (
+      <p className="context">
+        Weather or recent history is unavailable. We’ll use the seven-input
+        regional model.
+      </p>
+    );
+  return (
+    <details className="weatherPanel">
+      <summary>
+        Local weather and air trends
+        <small>
+          {fmt(w.temperature_2m)} °C · Wind {fmt(w.wind_speed_10m)} km/h ·
+          Mixing height {fmt(w.boundary_layer_height, 0)} m
+        </small>
+      </summary>
+      <dl>
+        {Object.entries(weatherFields).map(([k, [label, u]]) => (
+          <div key={k}>
+            <dt>{label}</dt>
+            <dd>
+              {w[k]} {u}
+            </dd>
+          </div>
+        ))}
+        <div>
+          <dt>Inversion indicator</dt>
+          <dd>
+            {w.inversion > 0 ? "+" : ""}
+            {fmt(w.inversion)} °C
+          </dd>
+        </div>
+        <div>
+          <dt>PM₁₀ change · 6 h</dt>
+          <dd>
+            {w.pmTrend6 > 0 ? "+" : ""}
+            {fmt(w.pmTrend6)} {unit}
+          </dd>
+        </div>
+      </dl>
+      <p className="context">
+        The inversion indicator compares air at 80 m and 2 m. A positive value
+        suggests warmer air above the surface, which can limit mixing. These are
+        GFS model values.
+      </p>
+    </details>
+  );
+}
 
 const units = (k) => (k === "aerosol_optical_depth" ? "" : unit);
 export default function IndiaLive({ hourly, monitors, onRecord, onReady }) {
@@ -61,7 +112,12 @@ export default function IndiaLive({ hourly, monitors, onRecord, onReady }) {
       }
       setActive(point);
       setBusy("Fetching model inputs…");
-      const data = await fetchRegional(point, c.signal, monitors.stations);
+      const data = await fetchRegional(
+        point,
+        c.signal,
+        monitors.stations,
+        !!hourly.model.enhanced,
+      );
       if (!c.signal.aborted) {
         setLoaded(data);
         onReady(true);
@@ -232,8 +288,8 @@ export default function IndiaLive({ hourly, monitors, onRecord, onReady }) {
           <p className="context">
             Use regional concentrations for{" "}
             {loaded ? loaded.time + " IST" : "the current hour in India"}.
-            Aerosol optical depth has no unit. Manual scenarios omit station
-            comparisons.
+            Aerosol optical depth has no unit. Manual scenarios use the
+            seven-input model without weather or station comparisons.
           </p>
         </>
       ) : loaded ? (
@@ -251,9 +307,9 @@ export default function IndiaLive({ hourly, monitors, onRecord, onReady }) {
           <small>
             Coordinates · {fmt(loaded.point.lat, 4)}° N,{" "}
             {fmt(loaded.point.lon, 4)}° E<br />
-            We use these readings, the local hour and the month. PM₂.₅ from the
-            provider is excluded.
+            The model excludes provider PM₂.₅.
           </small>
+          <WeatherReadings values={loaded.weather} />
         </div>
       ) : (
         <p className="context">
@@ -506,6 +562,8 @@ export function StationHistory({ row, model, local, onMatch }) {
 
 export function RegionalResult({ row, hourly, comparison }) {
   const { result: r } = row;
+  const enhanced = r.model === "weather",
+    report = enhanced ? hourly.weather.results : hourly.results;
   return (
     <div className="result region">
       <div className="view">
@@ -552,16 +610,20 @@ export function RegionalResult({ row, hourly, comparison }) {
         <p className="small">
           {row.scenario
             ? "Manual scenario. This range was calibrated on regional data."
-            : "Based on regional inputs at roughly 45 km resolution."}{" "}
-          During testing, this range covered{" "}
-          {fmt(hourly.results.coverage * 100)}% of hourly readings and{" "}
-          {fmt(hourly.results.peakCoverage * 100)}% of those above 60 {unit}.
-          Local spikes can be higher.
+            : enhanced
+              ? "Weather and 24-hour air trends included."
+              : "Weather or trends unavailable. Using the seven-input model."}{" "}
+          During testing, this range covered {fmt(report.coverage * 100)}% of
+          hourly readings and {fmt(report.peakCoverage * 100)}% of those above
+          60 {unit}. Local spikes can be higher.
         </p>
         {!!r.outside.length && (
           <p className="alert">
             Outside the training range for{" "}
-            {r.outside.map((k) => signals[k]).join(", ")}. Use caution.
+            {r.outside
+              .map((k) => signals[k] || weatherLabels[k] || k)
+              .join(", ")}
+            . Use caution.
           </p>
         )}
         <ModelRun result={r} />

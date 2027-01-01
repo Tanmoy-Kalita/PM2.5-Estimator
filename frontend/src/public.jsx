@@ -855,9 +855,10 @@ function Result({ row, regional, ready, mode }) {
         </p>
         {mode === 1 && (
           <span className="emptyModel">
-            <Layers /> Gradient boosting ·{" "}
+            <Layers />{" "}
+            {regional ? "CatBoost with weather" : "Gradient boosting"} ·{" "}
             {regional
-              ? hourly.model.trees.length
+              ? hourly.model.enhanced.trees.length
               : study.models.full.trees.length}{" "}
             trees
           </span>
@@ -1103,7 +1104,7 @@ function Report({ model }) {
   const [key, setKey] = useState(model);
   const r =
       key === "hourly"
-        ? hourly.results
+        ? hourly.weather.results
         : key === "india"
           ? national.results
           : study.results[key],
@@ -1167,20 +1168,22 @@ function Report({ model }) {
         {key === "hourly" ? (
           <>
             <p>
-              The regional model learned from{" "}
-              {r.train.n.toLocaleString("en-IN")} hours across {r.cities.length}{" "}
-              cities. We tested it in {Object.keys(r.byCity).length} other
-              cities from {datestr(r.start)} to {datestr(r.end)}. Both versions
-              use seven CAMS inputs, the local hour and month. Neither uses
-              provider PM₂.₅.
+              We trained on {r.train.n.toLocaleString("en-IN")} hours across{" "}
+              {r.cities.length} cities. The test covers{" "}
+              {m.test.n.toLocaleString("en-IN")} hours in{" "}
+              {Object.keys(r.byCity).length} different cities from{" "}
+              {datestr(r.start)} to {datestr(r.end)}. Neither model saw station
+              readings from those locations. For {r.fallback} hours without
+              complete weather or trend data, the new workflow used the previous
+              model.
             </p>
             <h3>How well did it catch peaks?</h3>
             <p>
-              For {r.high.n.toLocaleString("en-IN")} hours above 60 {unit},
-              regional MAE went from {fmt(r.stats.Previous.peakTest, 2)} to{" "}
-              {fmt(r.high.mae, 2)} {unit}. The difference is small and varies by
-              city. The model still underestimated these hours by{" "}
-              {fmt(-r.high.bias, 2)} {unit} on average.
+              Across {r.high.n.toLocaleString("en-IN")} hours above 60 {unit},
+              average absolute error fell from {fmt(r.previous.high.mae, 2)} to{" "}
+              {fmt(r.high.mae, 2)} {unit}. Estimates were still low by{" "}
+              {fmt(-r.high.bias, 2)} {unit} on average. Improvements varied
+              across cities.
             </p>
             <div className="scoreCells studyScores">
               <span>
@@ -1193,27 +1196,30 @@ function Report({ model }) {
                 Peak range coverage<b>{fmt(100 * r.peakCoverage, 1)}%</b>
               </span>
               <span>
-                All hours · with history
+                Peaks detected · above 60
                 <b>
-                  {fmt(r.combined.all.mae, 2)} {unit} MAE
+                  {r.high.hits} of {r.high.n.toLocaleString("en-IN")}
                 </b>
               </span>
               <span>
-                Peak hours · with history
+                Peaks detected · above 100
                 <b>
-                  {fmt(r.combined.high.mae, 2)} {unit} MAE
+                  {r.severe.hits} of {r.severe.n}
                 </b>
               </span>
             </div>
             <p>
-              Station history was available for{" "}
-              {r.eligible.toLocaleString("en-IN")} of{" "}
-              {m.test.n.toLocaleString("en-IN")} hours. The other hours used the
-              regional estimate. Both rows above compare regional models only.
-              The earlier model was refitted within each fold for validation.
+              Above 100 {unit}, correct detections rose from{" "}
+              {r.previous.severe.hits} to {r.severe.hits}, while false alarms
+              rose from {r.previous.severe.falseAlarms} to{" "}
+              {r.severe.falseAlarms}. These thresholds describe model
+              performance, not an official AQI.
             </p>
-            <a className="text" href={github + "/blob/main/research/PHASE2.md"}>
-              See model comparisons and limitations ↗
+            <a
+              className="text"
+              href={github + "/blob/main/research/WEATHER.md"}
+            >
+              See the weather study and limitations ↗
             </a>
             <details>
               <summary>
@@ -1557,7 +1563,7 @@ function App() {
               <h2>How it works</h2>
               <p>
                 {regional
-                  ? "We estimate PM₂.₅ using seven atmospheric values from CAMS, the time of day and the month. If a nearby station has enough past readings, a second model adjusts the estimate for local conditions. Station reports can take a few days to arrive."
+                  ? "We use weather, terrain and changes in air pollution over the past 24 hours to estimate PM₂.₅, even without a nearby monitor. When a station has enough earlier readings, you’ll also see a separate estimate for that station."
                   : mode === 2
                     ? "Choose a model based on the readings in your file. Use daily PM₁₀ for stations across India, use a station’s own history, or select a Pune model for one of the four study sites."
                     : "If a PM₂.₅ sensor goes offline, other instruments may still be working. Use a full day of their readings to estimate the missing value, or try one of the examples."}
@@ -1565,7 +1571,7 @@ function App() {
               <div className="pipeline">
                 {[
                   [Database, regional ? "Location" : "Readings"],
-                  [CircleCheck, regional ? "CAMS inputs" : "Unit checks"],
+                  [CircleCheck, regional ? "Air & weather" : "Unit checks"],
                   [Layers, regional ? "ML model" : "Model"],
                   [Gauge, "PM₂.₅"],
                 ].map(([I, title], i) => (
@@ -1620,6 +1626,10 @@ function App() {
           <a href="https://openaq.org/">OpenAQ</a> · CPCB / MPCB / IITM ·{" "}
           <a href="https://open-meteo.com/en/docs/air-quality-api">
             CAMS via Open-Meteo
+          </a>{" "}
+          ·{" "}
+          <a href="https://open-meteo.com/en/docs/gfs-api">
+            NOAA GFS via Open-Meteo
           </a>
         </div>
       </footer>
@@ -1680,16 +1690,22 @@ function StationStudy({ details: r }) {
 const root = createRoot(document.getElementById("root"));
 root.render(<p className="loading">Loading the models…</p>);
 Promise.all(
-  ["study", "india", "hourly", "monitors", "station"].map((k) =>
+  ["study", "india", "hourly", "monitors", "station", "weather"].map((k) =>
     fetch("./" + k + ".json", { cache: "no-cache" }).then((r) => {
       if (!r.ok) throw Error();
       return r.json();
     }),
   ),
 )
-  .then(([s, india, live, stations, station]) => {
+  .then(([s, india, live, stations, station, weather]) => {
     if (live.schema !== 1 || !live.model || !stations.stations) throw Error();
-    hourly = { ...live, station };
+    if (!weather?.model || weather.schema !== 1) throw Error();
+    hourly = {
+      ...live,
+      station,
+      weather,
+      model: { ...live.model, enhanced: weather.model },
+    };
     monitors = stations;
     if (!india.model || !india.results?.external) throw Error();
     national = india;

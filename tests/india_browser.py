@@ -95,7 +95,11 @@ def check(browser, width):
             assert not page.locator(".value").count()
         predict.click()
         page.locator(".region").wait_for()
-        see("Gradient boosting regressor")
+        see("CatBoost · weather and air trends")
+        page.locator(".weatherPanel summary").click()
+        see("Inversion indicator")
+        assert page.locator(".weatherPanel dd").count() == 10
+        page.locator(".weatherPanel summary").click()
         run = page.locator(".modelRun").first
         print("Model", run.locator(".runTitle").inner_text(), flush=True)
         assert run.locator(".runTime").inner_text().startswith("Model time · ")
@@ -194,9 +198,9 @@ def check(browser, width):
             page.locator(".matchedValues").wait_for(timeout=35000)
             page.get_by_role("link", name="Model study").click()
             expect(page.get_by_label("Evaluation model")).to_have_value("hourly")
-            see("17.77")
-            see("34.13")
-            see("27.70")
+            see("21.89")
+            see("41.17")
+            see("162 of 602")
             page.get_by_text(
                 "Earlier station study with the previous regional model"
             ).click()
@@ -215,6 +219,14 @@ def check(browser, width):
             see("No listed monitor")
             assert page.locator(".matchedValues").count() == 0
     assert weather and all("pm2_5" not in link and "pm10" in link for link in weather)
+    page.route("**/v1/forecast?*", lambda r: r.fulfill(json={"hourly": {}}))
+    click("Fetch Live Data")
+    page.locator(".features").wait_for()
+    see("Weather or recent history is unavailable")
+    predict.click()
+    see("Gradient boosting regressor")
+    see("Using the seven-input model")
+    page.unroute("**/v1/forecast?*")
     page.route("**/v1/air-quality?*", lambda r: r.fulfill(json={"current": {}}))
     click("Fetch Live Data")
     see("Missing or invalid")

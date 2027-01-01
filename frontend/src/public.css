@@ -1418,3 +1418,38 @@ details table {
 #stationDetails {
   scroll-margin: 12px;
 }
+
+.weatherPanel {
+  margin-top: 14px;
+  padding: 0 14px;
+  border: 1px solid #d4e8e2;
+  border-radius: 12px;
+  background: #f5faf8;
+  font-size: 14px;
+}
+.control .weatherPanel small {
+  margin-top: 5px;
+  font-weight: 500;
+}
+.weatherPanel dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 14px 12px;
+  margin: 0 0 14px;
+}
+.weatherPanel dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.weatherPanel dd {
+  font-weight: 700;
+  margin: 2px 0 0;
+}
+.control .weatherPanel p.context {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.weatherPanel summary {
+  line-height: 1.4;
+}
