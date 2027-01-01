@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  ArrowUpRight,
+  ArrowLeft,
   ArrowRight,
   ArrowDownToLine,
   CircleAlert,
@@ -47,7 +47,7 @@ import {
   parseCsv,
 } from "./inference";
 import Landscape from "./Landscape";
-import IndiaLive, { RegionalResult } from "./IndiaLive";
+import IndiaLive, { RegionalResult, StationHistory } from "./IndiaLive";
 import { LiveHistory, FileHistory } from "./History";
 import { additional, localColumns, otherBatch, transfer } from "./india";
 let national, hourly, monitors;
@@ -289,8 +289,8 @@ function Live({ onRecord, onReady }) {
           </div>
           <p>
             {kind === "grid"
-              ? "Fetch yesterday’s regional air model for Pune. The estimator uses four modeled pollutants to approximate the daily reading at your station."
-              : "Fetch this station’s latest complete day from the OpenAQ archive. Readings are published about three days after the day ends."}
+              ? "Use yesterday’s regional estimates for four pollutants to calculate daily PM₂.₅ at this station."
+              : "Use the latest full day of readings from this station. OpenAQ usually publishes them about three days later."}
           </p>
           <button
             className={"primary fetch" + (data ? " fetched" : "")}
@@ -784,13 +784,23 @@ function Result({ row, regional, ready, mode }) {
       <div className="result empty">
         <Landscape level={0} />
         <Wind />
-        <h2>{regional ? "Hourly PM2.5 prediction" : "Daily PM2.5 estimate"}</h2>
+        <h2>
+          {mode === 2
+            ? "Your daily estimates"
+            : ready
+              ? "Ready to predict"
+              : regional
+                ? "What’s in the air?"
+                : "Your daily PM₂.₅ estimate"}
+        </h2>
         <p>
           {mode === 2
-            ? "Upload a CSV and estimate its rows to inspect a prediction."
+            ? "Choose a CSV file and run the model. You’ll be able to review each estimate here and download the results."
             : ready
-              ? "Review the inputs, then select Predict PM2.5 to run the model."
-              : "Fetch live data or enter readings manually to get started."}
+              ? "Check the readings, then choose Predict PM2.5 to see your estimate."
+              : regional
+                ? "Pick a place, fetch the latest data, then choose Predict PM2.5 for this hour’s estimate."
+                : "Fetch a day of readings or try a manual example to see your estimate."}
         </p>
         {mode === 1 && (
           <span className="emptyModel">
@@ -988,8 +998,9 @@ function Sensitivity({ row }) {
         </select>
       </div>
       <p>
-        Change one input at a time, within its allowed range. Bars show the
-        change in {unit}. This describes the model, not causation.
+        Each bar shows how much the estimate changes in {unit} when you adjust
+        just that reading within its allowed range. This shows how the model
+        responds and can’t tell us what causes pollution.
       </p>
       {items.map(({ k, delta, next }) => (
         <div
@@ -1259,6 +1270,7 @@ function App() {
   const [match, setMatch] = useState(null),
     [series, setSeries] = useState(null);
   const [area, setArea] = useState("india");
+  const liveTab = useRef(null);
   const [mode, setMode] = useState(1),
     [ready, setReady] = useState(false),
     [row, setExternal] = useState(null);
@@ -1278,7 +1290,7 @@ function App() {
     return () => window.removeEventListener("hashchange", handle);
   }, []);
   useEffect(() => {
-    if (row && mode === 1 && window.matchMedia("(max-width: 760px)").matches)
+    if (row && mode === 1 && window.matchMedia("(max-width: 840px)").matches)
       document.querySelector(".result")?.scrollIntoView({ block: "start" });
   }, [row, mode]);
   const model = row?.result?.model;
@@ -1299,22 +1311,11 @@ function App() {
             <a href="#study" className={report ? "active" : ""}>
               Model study
             </a>
-            <a href={github} className="git" target="_blank" rel="noreferrer">
-              GitHub <ArrowUpRight />
-            </a>
           </nav>
         </div>
       </header>
       <main className="wrap">
         <div className="intro">
-          <div className="eyebrow">
-            <MapPin />
-            {report
-              ? "India · Model study"
-              : mode === 2
-                ? "India · Daily estimates"
-                : "India"}
-          </div>
           <h1>
             {report ? (
               "How the model performs"
@@ -1326,12 +1327,20 @@ function App() {
           </h1>
           <p>
             {report
-              ? "Compare station models on later dates and unseen cities."
-              : "Check air quality across India or recover missing daily readings from your own data."}
+              ? "See how the models performed on later dates and in cities outside the training data."
+              : regional
+                ? "Check fine particle levels anywhere in India and compare past estimates with nearby station readings."
+                : mode === 2
+                  ? "Fill gaps in your daily PM₂.₅ readings without changing any measurements you already have."
+                  : "Fill in a missing day of PM₂.₅ data at one of four monitoring stations in Pune."}
           </p>
         </div>
         <div hidden={report}>
-          <div className="cols">
+          <div
+            className={
+              mode === 2 ? "cols estimatorRow fileMode" : "cols estimatorRow"
+            }
+          >
             <section className="card control">
               <div className="tabs">
                 {[
@@ -1340,10 +1349,12 @@ function App() {
                 ].map(([Icon, label], i) => (
                   <button
                     key={i}
+                    ref={i === 0 ? liveTab : null}
                     aria-pressed={i + 1 === mode}
                     onClick={() => {
                       if (mode !== i + 1) {
                         resetMode();
+                        setArea("india");
                         setMode(i + 1);
                       }
                     }}
@@ -1355,22 +1366,18 @@ function App() {
               </div>
               {mode === 1 ? (
                 <>
-                  <div className="toggle">
-                    {["india", "pune"].map((s) => (
-                      <button
-                        key={s}
-                        aria-pressed={area === s}
-                        onClick={() => {
-                          if (area !== s) {
-                            resetMode();
-                            setArea(s);
-                          }
-                        }}
-                      >
-                        {s === "india" ? "Anywhere in India" : "Pune stations"}
-                      </button>
-                    ))}
-                  </div>
+                  {!regional && (
+                    <button
+                      className="text back"
+                      onClick={() => {
+                        resetMode();
+                        setArea("india");
+                        liveTab.current?.focus({ preventScroll: true });
+                      }}
+                    >
+                      <ArrowLeft /> Anywhere in India
+                    </button>
+                  )}
                   {regional ? (
                     <IndiaLive
                       hourly={hourly}
@@ -1388,7 +1395,6 @@ function App() {
             </section>
             {regional && row ? (
               <RegionalResult
-                onMatch={setMatch}
                 hourly={hourly}
                 row={row}
                 key={row.site + row.time}
@@ -1414,7 +1420,22 @@ function App() {
             )}
           </div>
           {regional && row && !row.scenario && (
-            <LiveHistory row={row} match={match} />
+            <div
+              className={
+                row.candidates.length
+                  ? "cols comparisons"
+                  : "cols comparisons noMonitor"
+              }
+            >
+              <StationHistory
+                key={row.site + row.time}
+                row={row}
+                model={hourly.model}
+                local={hourly.station?.model}
+                onMatch={setMatch}
+              />
+              <LiveHistory row={row} match={match} />
+            </div>
           )}
           {mode === 2 && series && (
             <FileHistory series={series} study={study} />
@@ -1425,10 +1446,10 @@ function App() {
               <h2>How it works</h2>
               <p>
                 {regional
-                  ? "AirRecover predicts PM₂.₅ from seven atmospheric inputs on the CAMS grid, plus hour and month. At a monitor with enough history, a second model adjusts its past pattern for current conditions. New readings are used for comparison once published."
+                  ? "We estimate PM₂.₅ using seven atmospheric values from CAMS, the time of day and the month. If a nearby station has enough past readings, a second model adjusts the estimate for local conditions. Station reports can take a few days to arrive."
                   : mode === 2
-                    ? "Use the India model with daily PM₁₀, learn from your own station history, or use the four Pune station models. Original measurements stay in your export."
-                    : "When a PM₂.₅ sensor goes offline, other instruments may still report. Fetch a completed day for a Pune station or try a manual example. Choose Anywhere in India for an hourly estimate."}
+                    ? "Choose a model based on the readings in your file. Use daily PM₁₀ for stations across India, use a station’s own history, or select a Pune model for one of the four study sites."
+                    : "If a PM₂.₅ sensor goes offline, other instruments may still be working. Use a full day of their readings to estimate the missing value, or try one of the examples."}
               </p>
               <div className="pipeline">
                 {[
@@ -1446,9 +1467,24 @@ function App() {
                   </React.Fragment>
                 ))}
               </div>
-              <a className="text" href="#study">
-                Explore the five-fold study <ArrowRight />
-              </a>
+              <div className="studyLinks">
+                <a className="text" href="#study">
+                  Explore the five-fold study <ArrowRight />
+                </a>
+                {regional && (
+                  <button
+                    className="text"
+                    onClick={() => {
+                      resetMode();
+                      setArea("pune");
+                      liveTab.current?.focus({ preventScroll: true });
+                      window.scrollTo(0, 0);
+                    }}
+                  >
+                    Try a daily example from Pune <ArrowRight />
+                  </button>
+                )}
+              </div>
             </section>
           </div>
         </div>

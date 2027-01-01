@@ -8,11 +8,11 @@ AirRecover predicts hourly PM2.5 across India, compares estimates with nearby mo
 
 ## Live Data
 
-**Anywhere in India** uses the current hour in India. Fetching retrieves seven regional inputs from [CAMS via Open-Meteo](https://open-meteo.com/en/docs/air-quality-api). The request excludes provider PM2.5. Prediction runs a 96-tree gradient boosting regressor in the browser. For a nearby monitor with sufficient earlier reports, a second model estimates the adjustment to its historical profile. The chart compares predictions with delayed [OpenAQ reports](https://docs.openaq.org/aws/about) at matching locations and hours. Hover, tap or use arrow keys to inspect hourly values and absolute error.
+**Live Data** opens with an India-wide search for the current hour. Fetching retrieves seven regional inputs from [CAMS via Open-Meteo](https://open-meteo.com/en/docs/air-quality-api). The request excludes provider PM2.5. Prediction runs a 96-tree gradient boosting regressor in the browser. For a nearby monitor with sufficient earlier reports, a second model estimates the adjustment to its historical profile. The chart compares predictions with delayed [OpenAQ reports](https://docs.openaq.org/aws/about) at matching locations and hours. Hover, tap or use arrow keys to inspect hourly values and absolute error.
 
-**Pune stations** uses the last complete regional day or a qualifying archived day from one of four stations. Fetching and scoring are separate here too. The app chooses the daily model based on the available readings.
+To explore the daily study, choose **Try a daily example from Pune** under **How it works**. It uses the last complete regional day or a qualifying archived day from one of four stations. Fetching and scoring are separate here too. The app chooses the daily model based on the available readings.
 
-Choose **Manual entry** to start without a provider, or **Edit manually** to change fetched inputs. Editing clears the previous result. Press **Predict PM2.5** to score the new values. Manual hourly scenarios skip station comparisons. **Restore fetched values** brings back the untouched inputs. For daily examples and sliders, select **Pune stations → Manual entry**.
+Choose **Manual entry** to start without a provider, or **Edit manually** to change fetched inputs. Editing clears the previous result. Press **Predict PM2.5** to score the new values. Manual hourly scenarios skip station comparisons. **Restore fetched values** brings back the untouched inputs. For daily examples and sliders, select **Try a daily example from Pune → Manual entry**. Choose **Anywhere in India** to return to the hourly search.
 
 ## Upload CSV
 
@@ -91,7 +91,15 @@ python tests/parity.py
 
 Compare the printed daily CSV SHA-256 with `sha256` in [the original results](research/results.json) before retraining. Upstream corrections can change scores. Retraining writes both the metrics and browser artifact. Run the parity test after installing frontend dependencies. To include HTTP, run `python tests/parity.py http://127.0.0.1:8501` against a matching Docker build. Run `python tests/smoke_api.py --all` to exercise all 15 lab models. Add `--small` to repeat on a 23-row dataset with small training folds.
 
-For browser tests, install Chromium with `python -m playwright install chromium --only-shell`, then run `python tests/browser.py https://tanmoy-kalita.github.io/PM2.5-Estimator/`. This checks real upstream requests and separate, simulated failures.
+For browser tests, install Chromium with `python -m playwright install chromium --only-shell`. Run these checks against the public site or substitute your local URL.
+
+```bash
+python tests/layout.py https://tanmoy-kalita.github.io/PM2.5-Estimator/
+python tests/india_browser.py https://tanmoy-kalita.github.io/PM2.5-Estimator/ 1360 390
+python tests/browser.py https://tanmoy-kalita.github.io/PM2.5-Estimator/ 1360 390
+```
+
+The layout check covers eight screen widths from 320 to 1920 pixels. Give it a second argument such as `.chat-context/layout` to save screenshots. The other tests exercise real feeds, simulated failures, manual edits and CSV processing.
 
 ## Sources and credit
 

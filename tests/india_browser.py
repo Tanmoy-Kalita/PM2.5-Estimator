@@ -148,6 +148,13 @@ def check(browser, width):
                 see("112.9")
                 see("124.4")
                 see("53.2")
+            monitor = page.locator(".stationHistory").bounding_box()
+            timeline = page.locator(".timeline").bounding_box()
+            if width >= 1100:
+                assert abs(monitor["y"] - timeline["y"]) <= 1
+                assert monitor["x"] + monitor["width"] < timeline["x"]
+            else:
+                assert monitor["y"] + monitor["height"] < timeline["y"]
             snap("india")
             click("Absolute error")
             expect(page.locator(".legend .error")).to_be_visible()

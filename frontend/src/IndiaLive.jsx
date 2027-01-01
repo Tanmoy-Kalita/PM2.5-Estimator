@@ -155,7 +155,7 @@ export default function IndiaLive({ hourly, monitors, onRecord, onReady }) {
           </label>
           {!options.length && (
             <div className="quick">
-              {["Guwahati", "Delhi", "Bengaluru"].map((city) => (
+              {["Guwahati", "Delhi", "Bengaluru", "Pune"].map((city) => (
                 <button
                   type="button"
                   key={city}
@@ -208,7 +208,11 @@ export default function IndiaLive({ hourly, monitors, onRecord, onReady }) {
       )}
       <div className="editLine">
         <b>
-          {draft ? "Manual inputs" : loaded ? "CAMS Global" : "Model inputs"}
+          {draft
+            ? "Manual inputs"
+            : loaded
+              ? "CAMS Global"
+              : "Have your own readings?"}
         </b>
         <EditButton
           editing={!!draft}
@@ -245,16 +249,15 @@ export default function IndiaLive({ hourly, monitors, onRecord, onReady }) {
             ))}
           </div>
           <small>
-            Requested point · {fmt(loaded.point.lat, 4)}° N,{" "}
+            Coordinates · {fmt(loaded.point.lat, 4)}° N,{" "}
             {fmt(loaded.point.lon, 4)}° E<br />
-            The model also uses local hour and month. Provider PM₂.₅ is
-            excluded.
+            We use these readings, the local hour and the month. PM₂.₅ from the
+            provider is excluded.
           </small>
         </div>
       ) : (
         <p className="context">
-          Fetch seven atmospheric readings for a location in India, or enter
-          your own values.
+          Enter all seven values yourself or edit the ones we fetch.
         </p>
       )}
       {error && (
@@ -267,7 +270,7 @@ export default function IndiaLive({ hourly, monitors, onRecord, onReady }) {
   );
 }
 
-function StationHistory({ row, model, local, onMatch }) {
+export function StationHistory({ row, model, local, onMatch }) {
   const [index, setIndex] = useState(-1),
     [attempt, setAttempt] = useState(0),
     [check, setCheck] = useState(null),
@@ -322,15 +325,15 @@ function StationHistory({ row, model, local, onMatch }) {
   }, [index, attempt, row, model, local]);
   const latest = check?.pairs.at(-1);
   return (
-    <div className="stationHistory">
+    <div className="card stationHistory">
       <div className="between">
-        <b>Nearby monitor</b>
+        <h2>Nearby monitor</h2>
         <small>OpenAQ archive</small>
       </div>
       {!stations.length ? (
         <p>
-          No listed monitor within 35 km. There is no measured value to compare
-          here.
+          No listed monitor within 35 km. We can estimate PM₂.₅ here, but we
+          have no nearby measurements to compare it with.
         </p>
       ) : (
         <>
@@ -501,7 +504,7 @@ function StationHistory({ row, model, local, onMatch }) {
   );
 }
 
-export function RegionalResult({ row, hourly, onMatch }) {
+export function RegionalResult({ row, hourly }) {
   const { result: r } = row;
   return (
     <div className="result region">
@@ -536,8 +539,9 @@ export function RegionalResult({ row, hourly, onMatch }) {
           {row.scenario
             ? "Manual scenario. This range was calibrated on regional data."
             : "Based on regional inputs at roughly 45 km resolution."}{" "}
-          The range covered {fmt(hourly.results.coverage * 100)}% of held-out
-          station hours. Pollution peaks can be underestimated.
+          During testing, this range covered{" "}
+          {fmt(hourly.results.coverage * 100)}% of hourly readings. The model
+          can miss pollution spikes.
         </p>
         {!!r.outside.length && (
           <p className="alert">
@@ -546,14 +550,6 @@ export function RegionalResult({ row, hourly, onMatch }) {
           </p>
         )}
         <ModelRun result={r} />
-        {!row.scenario && (
-          <StationHistory
-            row={row}
-            model={hourly.model}
-            local={hourly.station?.model}
-            onMatch={onMatch}
-          />
-        )}
       </div>
     </div>
   );

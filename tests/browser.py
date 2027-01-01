@@ -53,7 +53,7 @@ def check(p, width):
         assert abs(value() - y["estimate"]) <= 0.050001
 
     snap("estimate")
-    click("Pune stations")
+    click("Try a daily example from Pune")
     click("Manual entry")
 
     def predict():
@@ -194,7 +194,7 @@ def check(p, width):
         assert len(e.value.path().read_text().splitlines()) == 10001
     assert not [x for x in calls[before:] if x.startswith("http")], calls[before:]
     click("Live Data")
-    click("Pune stations")
+    click("Try a daily example from Pune")
     page.locator(".feed select").first.select_option("3409439")
     for feed in ["grid", "archive"]:
         page.locator(".feed select").last.select_option(feed)

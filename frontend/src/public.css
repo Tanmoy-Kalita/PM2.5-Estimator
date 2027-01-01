@@ -68,7 +68,7 @@ button:disabled {
   outline-offset: 3px;
 }
 .wrap {
-  width: min(1120px, 92%);
+  width: calc(100% - 2 * clamp(12px, 3.125vw, 80px));
   margin: auto;
 }
 header {
@@ -85,12 +85,11 @@ footer {
   gap: 10px;
 }
 .top {
-  height: 73px;
+  height: 66px;
 }
 .logo,
 nav,
 nav a,
-.eyebrow,
 .location,
 .hint,
 .small,
@@ -134,32 +133,14 @@ nav .active:after {
   background: var(--green);
   border-radius: 4px;
 }
-nav .git {
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  height: 36px;
-  padding: 0 13px;
-  color: var(--ink);
-  gap: 5px;
-}
-nav .git svg,
 .text svg,
 .hint svg,
-.location svg,
-.eyebrow svg {
+.location svg {
   width: 16px;
   height: 16px;
 }
 .intro {
-  padding: 35px 0 26px;
-}
-.eyebrow {
-  font-size: 12px;
-  text-transform: uppercase;
-  font-weight: 700;
-  letter-spacing: 1.6px;
-  gap: 5px;
-  color: var(--green);
+  padding: clamp(18px, 1.55vw, 26px) 0 20px;
 }
 h1,
 h2,
@@ -168,9 +149,9 @@ h3 {
   line-height: 1.15;
 }
 h1 {
-  font-size: clamp(36px, 4vw, 48px);
+  font-size: clamp(32px, 3vw, 42px);
   letter-spacing: -2px;
-  margin: 8px 0 9px;
+  margin: 0 0 6px;
   font-weight: 800;
 }
 h1 sub {
@@ -195,7 +176,7 @@ p {
 }
 .cols {
   display: grid;
-  grid-template-columns: 1.05fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
   gap: 22px;
   align-items: start;
 }
@@ -210,8 +191,22 @@ p {
   min-width: 0;
   padding: 28px;
 }
-.control {
-  min-height: 516px;
+.estimatorRow:not(:has(.modelRun details[open])) > .control,
+.estimatorRow > .empty {
+  align-self: stretch;
+}
+@media (min-width: 841px) {
+  .fileMode > .result {
+    align-self: start;
+    position: sticky;
+    top: 14px;
+  }
+  .fileMode > .empty {
+    min-height: min(100%, 500px);
+  }
+}
+.report p {
+  max-width: 86ch;
 }
 .tabs {
   display: flex;
@@ -382,8 +377,7 @@ input[type="range"]::-moz-range-thumb {
   overflow: hidden;
   --tone: #087465;
   --tint: #d2f1e1;
-  position: sticky;
-  top: 14px;
+  position: relative;
 }
 .band1 {
   --tone: #376824;
@@ -409,6 +403,9 @@ input[type="range"]::-moz-range-thumb {
   isolation: isolate;
   padding: 26px 30px;
   min-height: 283px;
+}
+.result .view {
+  padding-bottom: 132px;
 }
 .band2 .view,
 .band3 .view,
@@ -545,27 +542,93 @@ small {
   background: #f5fbf9;
 }
 .empty {
-  min-height: 410px;
-  padding-top: 70px;
+  --art: clamp(150px, 11vw, 245px);
+  padding: clamp(26px, 2.3vw, 44px) 22px var(--art);
   text-align: center;
-  position: sticky;
+  text-wrap: balance;
+}
+.empty .landscape {
+  height: max(var(--art), 48%);
+  max-height: 300px;
 }
 .empty > svg:not(.landscape) {
   color: var(--green);
-  width: 44px;
-  height: 44px;
-  margin-bottom: 18px;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 10px;
+}
+.empty h2 {
+  font-size: clamp(22px, 1.6vw, 28px);
 }
 .empty p {
-  max-width: 300px;
-  margin: 12px auto;
+  max-width: 44ch;
+  margin: 9px auto 14px;
 }
 .lower {
   margin-top: 22px;
   align-items: stretch;
 }
+.comparisons {
+  margin-top: 22px;
+  align-items: stretch;
+}
+.comparisons .timeline {
+  margin: 0;
+}
+.comparisons > :only-child,
 .lower .card:only-child {
   grid-column: 1/-1;
+}
+.studyLinks {
+  display: flex;
+  gap: 10px 26px;
+  flex-wrap: wrap;
+}
+.studyLinks .text {
+  margin: 0;
+}
+@media (min-width: 841px) {
+  .about:only-child {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    column-gap: 5%;
+  }
+  .about:only-child .pipeline {
+    grid-column: 2;
+    grid-row: 1/4;
+    align-self: center;
+    margin: 0;
+  }
+  .about:only-child p {
+    max-width: 88ch;
+  }
+}
+@media (min-width: 1100px) {
+  .comparisons {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  }
+  .comparisons.noMonitor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .comparisons .timeline {
+    display: flex;
+    flex-direction: column;
+    max-height: 750px;
+  }
+  .comparisons .series {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .comparisons .plot {
+    flex: 1;
+    min-height: clamp(245px, 17vw, 330px);
+  }
+}
+@media (max-width: 1099px) {
+  .comparisons {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .lower p,
 .report p,
@@ -580,6 +643,9 @@ small {
   font-size: 13px;
   height: 36px;
   padding-left: 10px;
+}
+.sensitivity select {
+  flex-shrink: 0;
 }
 .bars {
   display: grid;
@@ -645,15 +711,17 @@ small {
 .text:hover {
   text-decoration: underline;
 }
+footer a {
+  white-space: nowrap;
+}
 footer.wrap {
   font-size: 12px;
   color: var(--muted);
   padding: 28px 0 36px;
   flex-wrap: wrap;
 }
-.feed,
-.upload {
-  padding-top: 24px;
+.feed {
+  padding-top: 18px;
 }
 .primary {
   padding: 12px 16px;
@@ -740,7 +808,6 @@ details {
 details table {
   min-width: 420px;
 }
-.toggle,
 .quick,
 .matches button,
 .spark {
@@ -748,20 +815,23 @@ details table {
   gap: 8px;
   align-items: center;
 }
-.toggle {
-  margin: 18px 0 20px;
-  border-bottom: 1px solid var(--line);
-  gap: 22px;
+.finder,
+.upload {
+  padding-top: 21px;
 }
-.toggle button {
-  font-size: 14px;
-  color: var(--muted);
-  border-bottom: 2px solid transparent;
-  padding: 10px 0;
+.back {
+  margin-top: 18px;
 }
-.toggle button[aria-pressed="true"] {
-  color: var(--green);
-  border-color: var(--green);
+.feed:has(> .editLine:first-child) {
+  padding-top: 0;
+}
+.control .editLine:first-child {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: 0;
+}
+.back + .feed .editLine:first-child {
+  margin-top: 14px;
 }
 .finder form {
   display: grid;
@@ -845,7 +915,6 @@ details table {
   overflow-wrap: anywhere;
 }
 @media (max-width: 520px) {
-  .toggle button,
   .quick button {
     font-size: 12px;
   }
@@ -868,20 +937,19 @@ details table {
     font-size: 11px;
   }
 }
-.features,
-.stationHistory {
-  margin-top: 18px;
-  border-top: 1px solid var(--line);
-  padding-top: 16px;
+.stationHistory p {
+  margin-top: 12px;
+  font-size: 14px;
 }
 .features {
-  padding-top: 0;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
 }
 .features > div {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 16px;
-  margin: 2px 0 10px;
+  margin: 2px 0 14px;
 }
 .features span {
   font-size: 12px;
@@ -1022,9 +1090,6 @@ details table {
   }
 }
 @media (max-width: 1030px) {
-  .wrap {
-    width: 95%;
-  }
   .cols {
     gap: 15px;
   }
@@ -1058,16 +1123,11 @@ details table {
   .cols {
     grid-template-columns: 1fr;
   }
-  .wrap {
-    width: min(94%, 600px);
-  }
-  .result,
-  .empty {
-    position: relative;
-    top: auto;
+  .comparisons {
+    margin-top: 15px;
   }
   .intro {
-    padding: 26px 0 19px;
+    padding: 18px 0;
   }
   .intro p {
     font-size: 14px;
@@ -1084,9 +1144,6 @@ details table {
   .top {
     height: 62px;
   }
-  .control {
-    min-height: 0;
-  }
   .presets button {
     padding: 7px 12px;
   }
@@ -1097,11 +1154,7 @@ details table {
     margin-top: 15px;
   }
   .empty {
-    min-height: 370px;
-    padding-top: 40px;
-  }
-  .empty p {
-    margin-bottom: 146px;
+    padding-top: 20px;
   }
 }
 @media (max-width: 490px) {
@@ -1109,9 +1162,6 @@ details table {
   .view,
   .details {
     padding: 18px;
-  }
-  .wrap {
-    width: 93%;
   }
   .logo {
     font-size: 18px;
@@ -1125,9 +1175,6 @@ details table {
   }
   .top nav a {
     font-size: 13px;
-  }
-  .top .git {
-    display: none;
   }
   .presets span {
     display: none;
@@ -1194,6 +1241,9 @@ details table {
   }
   .view {
     min-height: 245px;
+  }
+  .result .view {
+    padding-bottom: 102px;
   }
   .landscape {
     height: 115px;
