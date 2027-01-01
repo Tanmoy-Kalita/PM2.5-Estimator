@@ -147,7 +147,10 @@ def check(browser, width):
                 see("83 of 83")
                 see("112.9")
                 see("124.4")
-                see("53.2")
+                see("The regional model alone predicted")
+                expect(page.locator(".stationJump strong")).to_contain_text(
+                    page.locator(".stationNow strong").first.inner_text()
+                )
             monitor = page.locator(".stationHistory").bounding_box()
             timeline = page.locator(".timeline").bounding_box()
             if width >= 1100:
@@ -155,6 +158,8 @@ def check(browser, width):
                 assert monitor["x"] + monitor["width"] < timeline["x"]
             else:
                 assert monitor["y"] + monitor["height"] < timeline["y"]
+            page.locator(".stationJump").click()
+            expect(page.locator("#stationDetails")).to_be_focused()
             snap("india")
             click("Absolute error")
             expect(page.locator(".legend .error")).to_be_visible()
@@ -189,8 +194,12 @@ def check(browser, width):
             page.locator(".matchedValues").wait_for(timeout=35000)
             page.get_by_role("link", name="Model study").click()
             expect(page.get_by_label("Evaluation model")).to_have_value("hourly")
-            see("16.72")
-            see("18.51")
+            see("17.77")
+            see("34.13")
+            see("27.70")
+            page.get_by_text(
+                "Earlier station study with the previous regional model"
+            ).click()
             see("34.33")
             see("44.71")
             see("18.04")
@@ -243,11 +252,15 @@ def check(browser, width):
     click("Estimate rows")
     see("25 estimated")
     see("Local ridge regression")
+    see("Check the source of PM₁₀")
     expect(page.locator(".runTitle")).to_contain_text("Ridge regression")
     page.locator(".modelRun summary").click()
     see("Weighted inputs")
     click("Check against 24 known readings")
     see("File MAE")
+    see("MAE above 60")
+    see("Average bias")
+    see("90% coverage")
     expect(page.locator(".timeline")).to_contain_text("24 matched")
     click("Absolute error")
     page.get_by_role("slider", name="Inspect timeline").press("Home")
@@ -258,6 +271,9 @@ def check(browser, width):
     assert (
         rows[80]["pm25"] == ""
         and rows[80]["model"] == "local"
+        and float(rows[80]["lower_ug_m3"])
+        <= float(rows[80]["estimate_ug_m3"])
+        <= float(rows[80]["upper_ug_m3"])
         and float(rows[80]["estimate_ug_m3"]) > 0
     )
     assert rows[0]["status"] == "skipped" and not rows[0]["estimate_ug_m3"]

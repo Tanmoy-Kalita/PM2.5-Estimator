@@ -1370,3 +1370,51 @@ details table {
     max-width: 100%;
   }
 }
+
+.stationJump,
+.scoreCells {
+  background: #eef8f4;
+  padding: 14px;
+  border-radius: 12px;
+  margin: 14px 0;
+  gap: 14px;
+  font-size: 13px;
+}
+.stationJump {
+  margin-top: 0;
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  color: var(--green);
+  flex-wrap: wrap;
+}
+.stationJump:hover {
+  background: #def2e9;
+}
+.stationJump small {
+  display: block;
+  margin-top: 3px;
+}
+.stationJump strong,
+.scoreCells b {
+  font: 800 17px Manrope;
+  color: var(--ink);
+}
+.scoreCells {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+  color: var(--muted);
+}
+.scoreCells b {
+  display: block;
+  margin-top: 4px;
+}
+.studyScores {
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+}
+.report .text + details {
+  margin-top: 18px;
+}
+#stationDetails {
+  scroll-margin: 12px;
+}

@@ -60,6 +60,8 @@ Checked on 1 January 2027 IST against [deployed revision 9da999f](https://github
 
 ## Reproduce
 
+This is the original regional study. The training command below replaces the current model with the earlier version. Use a separate checkout for historical work. See [the current release](PHASE2.md#reproduction) for the current parity test and training sequence.
+
 Complete the [India data setup](INDIA.md#reproduce) first. The data files are cached locally. Source corrections can change the hash stored in [hourly_results.json](hourly_results.json).
 
 ```sh

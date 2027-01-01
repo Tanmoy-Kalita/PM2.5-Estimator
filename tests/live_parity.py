@@ -11,7 +11,7 @@ from src.estimate import hourly_artifact, hourly_estimate
 
 d = hourly_artifact()
 model = d["model"]
-path = root / ".chat-context/study/hourly.csv"
+path = root / ".chat-context/study/final_cities.csv"
 assert hashlib.sha256(path.read_bytes()).hexdigest() == d["results"]["sha256"]
 with path.open() as f:
     rows = [r for r in csv.DictReader(f) if r["held"] == "1"]

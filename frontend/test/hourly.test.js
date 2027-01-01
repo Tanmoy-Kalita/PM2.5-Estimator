@@ -132,3 +132,12 @@ test("exclusive end timestamps, units, coordinates, duplicates and missing-hour 
   assert.equal(check.mae, 10);
   assert.equal(check.pairs[0].error, 10);
 });
+
+test("release metrics and chronology agree with independent geographic audit", () => {
+  assert.equal(results.stats[results.chosen].peakTest, results.high.mae);
+  assert.equal(results.stats[results.chosen].test.n, 5759);
+  assert.ok(model.radius > 0);
+  assert.ok(results.peakCoverage < results.coverage);
+  for (const f of results.folds)
+    assert.ok(f.lastRelease.slice(0, 10) < f.start);
+});

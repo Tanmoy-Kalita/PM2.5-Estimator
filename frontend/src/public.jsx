@@ -363,6 +363,70 @@ function Live({ onRecord, onReady }) {
     </div>
   );
 }
+function FileAccuracy({ rows, local }) {
+  const high = rows.filter((r) => r.reference > 60);
+  const mean = (sample, fn) =>
+    sample.reduce((sum, r) => sum + fn(r.result, r.reference), 0) /
+    sample.length;
+  const miss = (r, y) => Math.abs(r.estimate - y);
+  const bias = mean(rows, (r, y) => r.estimate - y);
+  const intervals = rows.filter((r) => r.result.lower != null);
+  return (
+    <section className="fileAccuracy" aria-label="File accuracy">
+      <div className="scoreCells">
+        <span>
+          File MAE
+          <b>
+            {fmt(mean(rows, miss), 2)} {mass}
+          </b>
+        </span>
+        <span>
+          RMSE
+          <b>
+            {fmt(Math.sqrt(mean(rows, (r, y) => miss(r, y) ** 2)), 2)} {mass}
+          </b>
+        </span>
+        <span>
+          Average bias
+          <b>
+            {bias > 0 ? "+" : ""}
+            {fmt(bias, 2)} {mass}
+          </b>
+        </span>
+        <span>
+          MAE above 60 · {high.length} days
+          <b>
+            {high.length
+              ? fmt(mean(high, miss), 2) + " " + mass
+              : "No examples"}
+          </b>
+        </span>
+      </div>
+      <p>
+        Based on {rows.length} measured station-days with estimates.{" "}
+        {bias < 0
+          ? "On average, estimates were low."
+          : bias > 0
+            ? "On average, estimates were high."
+            : ""}{" "}
+        {intervals.length > 0 && (
+          <>
+            The ranges included{" "}
+            {fmt(
+              100 *
+                mean(intervals, (r, y) => Number(r.lower <= y && y <= r.upper)),
+              1,
+            )}
+            % of {intervals.length} measurements.{" "}
+          </>
+        )}
+        {local
+          ? "Each comparison uses earlier observations only."
+          : "Some dates and sites may overlap training. Treat this as a file check."}
+      </p>
+    </section>
+  );
+}
 function Csv({ onRecord, onSeries }) {
   const [duration, setDuration] = useState(null);
   const [route, setRoute] = useState("india");
@@ -594,9 +658,12 @@ function Csv({ onRecord, onSeries }) {
           <summary>How local training works</summary>
           <p>
             For each date, ridge regression uses earlier labeled days from the
-            same station. We only release estimates when past predictions beat
-            the historical mean. Your file stays on this device. Use independent
-            sensor measurements, never AQI or values derived from PM₂.₅.
+            same station. We compare two levels of regularization on past
+            predictions and use the weaker penalty only if it lowers average
+            absolute error by more than 2%. We show estimates once this approach
+            beats the station’s historical mean. Your file stays on this device.
+            Use independent sensor measurements, never AQI or values derived
+            from PM₂.₅.
           </p>
         </details>
       )}
@@ -684,24 +751,8 @@ function Csv({ onRecord, onSeries }) {
                   (refs.length === 1 ? " known reading" : " known readings")}
             </button>
           )}
-          {reveal && (
-            <p>
-              File MAE{" "}
-              <b>
-                {fmt(
-                  refs.reduce(
-                    (a, b) => a + Math.abs(b.result.estimate - b.reference),
-                    0,
-                  ) / refs.length,
-                  2,
-                )}{" "}
-                {mass}
-              </b>
-              .{" "}
-              {local
-                ? "Each comparison uses earlier observations only."
-                : "Dates before September 2026 may overlap model training."}
-            </p>
+          {reveal && refs.length > 0 && (
+            <FileAccuracy rows={refs} local={local} />
           )}
           <table>
             <thead>
@@ -883,16 +934,34 @@ function Result({ row, regional, ready, mode }) {
             Treat this estimate cautiously.
           </Alert>
         )}
+        {personal && r.linked.length > 0 && (
+          <p className="ratioNote">
+            Check the source of{" "}
+            {r.linked.map((k) => (fields[k] || additional[k])[0]).join(", ")}.
+            Earlier readings match PM₂.₅ almost perfectly after a linear
+            adjustment. If one was calculated from the other, the error figures
+            can be misleading.
+          </p>
+        )}
         {personal ? (
           <>
             <div className="interval">
-              <span>Local ridge regression</span>
+              <span>Local ridge regression · λ {r.penalty}</span>
               <b>{r.n} earlier days</b>
             </div>
             <p className="small">
               Over {r.n - 30} prior checks, MAE was {fmt(r.mae, 2)} {unit}{" "}
-              versus {fmt(r.baseline, 2)} for the historical mean. Accuracy may
-              change over time. No calibrated interval is available.
+              versus {fmt(r.baseline, 2)} for the historical mean.
+            </p>
+            <div className="interval">
+              <span>Estimated range</span>
+              <b>
+                {fmt(r.lower)} – {fmt(r.upper)} {unit}
+              </b>
+            </div>
+            <p className="small">
+              Based on earlier prediction errors at this station. The range
+              targets 90% coverage and can miss sudden spikes.
             </p>
           </>
         ) : (
@@ -1098,19 +1167,60 @@ function Report({ model }) {
         {key === "hourly" ? (
           <>
             <p>
-              AirRecover uses {r.chosen.toLowerCase()} trained on{" "}
-              {r.train.n.toLocaleString("en-IN")} hourly measurements in{" "}
-              {r.cities.length} cities. Each fold holds out cities and later
-              dates. The final test covers {m.test.n.toLocaleString("en-IN")}{" "}
-              station hours from {Object.keys(r.byCity).length} different
-              cities, 1 Sep to 20 Dec 2026.
+              The regional model learned from{" "}
+              {r.train.n.toLocaleString("en-IN")} hours across {r.cities.length}{" "}
+              cities. We tested it in {Object.keys(r.byCity).length} other
+              cities from {datestr(r.start)} to {datestr(r.end)}. Both versions
+              use seven CAMS inputs, the local hour and month. Neither uses
+              provider PM₂.₅.
             </p>
+            <h3>How well did it catch peaks?</h3>
             <p>
-              Seven CAMS signals, local hour and month drive the prediction.
-              Direct CAMS PM₂.₅ is a benchmark only. On readings above 60 {unit}
-              , the model’s MAE was {fmt(r.high.mae, 2)} {unit}.
+              For {r.high.n.toLocaleString("en-IN")} hours above 60 {unit},
+              regional MAE went from {fmt(r.stats.Previous.peakTest, 2)} to{" "}
+              {fmt(r.high.mae, 2)} {unit}. The difference is small and varies by
+              city. The model still underestimated these hours by{" "}
+              {fmt(-r.high.bias, 2)} {unit} on average.
             </p>
-            <StationStudy details={hourly.station.results} />
+            <div className="scoreCells studyScores">
+              <span>
+                Peak MAE · five folds
+                <b>
+                  {cv(m.peak)} {unit}
+                </b>
+              </span>
+              <span>
+                Peak range coverage<b>{fmt(100 * r.peakCoverage, 1)}%</b>
+              </span>
+              <span>
+                All hours · with history
+                <b>
+                  {fmt(r.combined.all.mae, 2)} {unit} MAE
+                </b>
+              </span>
+              <span>
+                Peak hours · with history
+                <b>
+                  {fmt(r.combined.high.mae, 2)} {unit} MAE
+                </b>
+              </span>
+            </div>
+            <p>
+              Station history was available for{" "}
+              {r.eligible.toLocaleString("en-IN")} of{" "}
+              {m.test.n.toLocaleString("en-IN")} hours. The other hours used the
+              regional estimate. Both rows above compare regional models only.
+              The earlier model was refitted within each fold for validation.
+            </p>
+            <a className="text" href={github + "/blob/main/research/PHASE2.md"}>
+              See model comparisons and limitations ↗
+            </a>
+            <details>
+              <summary>
+                Earlier station study with the previous regional model
+              </summary>
+              <StationStudy details={hourly.station.results} />
+            </details>
             <h3>Regional model · hourly error in unseen cities</h3>
             <p>
               Lower MAE means a smaller average miss in {unit}. Performance
@@ -1123,7 +1233,7 @@ function Report({ model }) {
                     <th>City</th>
                     <th>Station hours</th>
                     <th>AirRecover MAE</th>
-                    <th>CAMS MAE</th>
+                    <th>Previous MAE</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1132,14 +1242,14 @@ function Report({ model }) {
                       <td>{city}</td>
                       <td>{v.n}</td>
                       <td>{fmt(v.mae, 2)}</td>
-                      <td>{fmt(v.cams.mae, 2)}</td>
+                      <td>{fmt(v.previous, 2)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
             <a href={github + "/blob/main/research/HOURLY.md"}>
-              Read the hourly study ↗
+              Read the original hourly study ↗
             </a>
           </>
         ) : key === "india" ? (
@@ -1395,6 +1505,7 @@ function App() {
             </section>
             {regional && row ? (
               <RegionalResult
+                comparison={match?.row === row ? match.check : null}
                 hourly={hourly}
                 row={row}
                 key={row.site + row.time}

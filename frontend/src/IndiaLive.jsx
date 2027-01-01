@@ -325,7 +325,7 @@ export function StationHistory({ row, model, local, onMatch }) {
   }, [index, attempt, row, model, local]);
   const latest = check?.pairs.at(-1);
   return (
-    <div className="card stationHistory">
+    <div className="card stationHistory" id="stationDetails" tabIndex={-1}>
       <div className="between">
         <h2>Nearby monitor</h2>
         <small>OpenAQ archive</small>
@@ -504,7 +504,7 @@ export function StationHistory({ row, model, local, onMatch }) {
   );
 }
 
-export function RegionalResult({ row, hourly }) {
+export function RegionalResult({ row, hourly, comparison }) {
   const { result: r } = row;
   return (
     <div className="result region">
@@ -529,6 +529,20 @@ export function RegionalResult({ row, hourly }) {
         </small>
       </div>
       <div className="details">
+        {comparison?.current && (
+          <button
+            className="stationJump"
+            onClick={() => document.getElementById("stationDetails")?.focus()}
+          >
+            <span>
+              Station estimate · {fmt(comparison.station.km)} km away
+              <small>{comparison.station.name}</small>
+            </span>
+            <strong>
+              {fmt(comparison.current.estimate)} {unit} ↓
+            </strong>
+          </button>
+        )}
         <div className="between">
           <b>Estimated range</b>
           <b>
@@ -540,8 +554,9 @@ export function RegionalResult({ row, hourly }) {
             ? "Manual scenario. This range was calibrated on regional data."
             : "Based on regional inputs at roughly 45 km resolution."}{" "}
           During testing, this range covered{" "}
-          {fmt(hourly.results.coverage * 100)}% of hourly readings. The model
-          can miss pollution spikes.
+          {fmt(hourly.results.coverage * 100)}% of hourly readings and{" "}
+          {fmt(hourly.results.peakCoverage * 100)}% of those above 60 {unit}.
+          Local spikes can be higher.
         </p>
         {!!r.outside.length && (
           <p className="alert">

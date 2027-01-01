@@ -55,10 +55,18 @@ result = json.loads(
 )
 got = {(int(site), stamp): (p, n) for site, stamp, p, n in result}
 assert len(got) == len(audit) + expect["diagnostic"]["n"] == len(result)
+from src.estimate import score
+
+regional = json.loads((ROOT / "frontend/public/hourly.json").read_bytes())["model"]
 for row in audit.itertuples():
     val, days = got[row.site, row.stamp]
     assert days == (row.days if row.days >= 2 else 0)
-    assert val == row.Station, (row.site, row.stamp, val, row.Station)
+    expected = (
+        row.Station
+        if days
+        else score(regional, [getattr(row, k) for k in regional["order"]])
+    )
+    assert val == expected
 assert (
     got[EXAMPLE, expect["diagnostic"]["last"]["stamp"]][0]
     == expect["diagnostic"]["last"]["Station"]

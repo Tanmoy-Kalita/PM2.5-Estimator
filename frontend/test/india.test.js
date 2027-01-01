@@ -88,3 +88,21 @@ test("India coordinate and feed checks", async (t) => {
   }));
   await assert.rejects(fetchRegional({ lat: 26, lon: 91 }), /invalid/);
 });
+
+test("private intervals use strictly prior residuals and reject an exact target alias", () => {
+  const prev = batch(header + rows.join("\n"), true);
+  for (const { result: r } of prev.slice(60)) {
+    assert.ok(r.lower <= r.estimate && r.estimate <= r.upper);
+    assert.ok([1, 10].includes(r.penalty));
+    assert.deepEqual(r.linked, ["no2"]);
+  }
+  const copies = rows.map((x) => {
+    const v = x.split(",");
+    v[2] = v[3];
+    return v.join(",");
+  });
+  assert.match(
+    batch(header + copies.join("\n"), true)[60].error,
+    /duplicate column/,
+  );
+});

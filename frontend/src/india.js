@@ -93,8 +93,23 @@ export function transfer(bundle, date, pm10) {
 }
 
 // Expanding sufficient statistics per station. Never fit a transform using the
-// current target, another station or a later row. Fixed ridge penalty of 10.
-function learner(size) {
+// current target, another station or a later row. Compare penalties prequentially.
+function learner(size, adaptive) {
+  const errors = [],
+    copied = Array(size - 2).fill(true);
+  let strongLoss = 0,
+    weakLoss = 0;
+  // Only absolute residuals from earlier predictions enter the empirical range.
+  function insertError(value) {
+    let lo = 0,
+      hi = errors.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (errors[mid] < value) lo = mid + 1;
+      else hi = mid;
+    }
+    errors.splice(lo, 0, value);
+  }
   const means = new Float64Array(size + 1),
     cov = Array.from(means, () => new Float64Array(size + 1));
   const low = means.map(() => Infinity),
@@ -102,14 +117,15 @@ function learner(size) {
   let count = 0,
     loss = 0,
     baseline = 0;
-  const predict = (x) => {
+  const predict = (x, penalty) => {
     const sd = means.map(
       (_, i) => Math.sqrt(Math.max(0, cov[i][i] / count)) || 1,
     );
     const matrix = Array.from(x, (_, i) =>
       Array.from(
         cov[i],
-        (v, j) => v / (sd[i] * (j === size ? 1 : sd[j])) + (i === j ? 10 : 0),
+        (v, j) =>
+          v / (sd[i] * (j === size ? 1 : sd[j])) + (i === j ? penalty : 0),
       ),
     );
     // Positive definite standardized normal equations.
@@ -137,18 +153,34 @@ function learner(size) {
     const x = [...keys.map((k) => row.inputs[k]), ...phase(row.date)];
     const y = row.reference,
       begin = performance.now(),
-      run = count >= 30 ? predict(x) : null,
+      strong = count >= 30 ? predict(x, 10) : null,
+      weak = adaptive && strong ? predict(x, 1) : null,
+      useWeak = weak && weakLoss < strongLoss * 0.98,
+      run = useWeak ? weak : strong,
       elapsed = performance.now() - begin,
       p = run?.estimate ?? null;
     if (count < 60)
       row.error = "Needs 60 earlier labeled days (" + count + " available).";
+    else if (copied.some(Boolean))
+      row.error =
+        "A predictor matches all earlier PM₂.₅ labels. Remove the duplicate column.";
     else if (loss >= baseline)
       row.error = "Local model did not beat this station’s historical mean.";
     else if (!finiteMass(p) || p > 1000)
       row.error = "Prediction outside numerical limits.";
     else {
+      const width = errors[Math.ceil(0.9 * (errors.length + 1)) - 1] * (p + 15);
       row.result = {
         model: "local",
+        penalty: useWeak ? 1 : 10,
+        linked: keys.filter(
+          (_, i) =>
+            cov[i][i] > 0 &&
+            cov[size][size] > 0 &&
+            cov[i][size] ** 2 >= 0.9999 * cov[i][i] * cov[size][size],
+        ),
+        lower: Math.max(0, p - width),
+        upper: p + width,
         estimate: p,
         outside: keys.filter((k, i) => x[i] < low[i] || x[i] > high[i]),
         n: count,
@@ -161,10 +193,23 @@ function learner(size) {
         elapsed,
         keys: [...keys, "sine", "cosine"],
       });
-      if (row.result.outside.length) row.note = "Outside earlier feature range";
+      row.note = [
+        row.result.outside.length ? "Outside earlier feature range" : "",
+        row.result.linked.length
+          ? "Check possible target proxy: " + row.result.linked.join(", ")
+          : "",
+      ]
+        .filter(Boolean)
+        .join(". ");
     }
     if (y == null) return;
+    keys.forEach((_, i) => {
+      if (x[i] !== y) copied[i] = false;
+    });
     if (p !== null) {
+      insertError(Math.abs(p - y) / (p + 15));
+      strongLoss += Math.abs(strong.estimate - y);
+      if (weak) weakLoss += Math.abs(weak.estimate - y);
       loss += Math.abs(p - y);
       baseline += Math.abs(means[size] - y);
     }
@@ -181,7 +226,13 @@ function learner(size) {
         cov[i][j] += delta[i] * (obs[j] - means[j]);
   };
 }
-export function otherBatch(study, bundle, file, local = false) {
+export function otherBatch(
+  study,
+  bundle,
+  file,
+  local = false,
+  adaptive = true,
+) {
   const { header, rows, map } = file;
   validateMappings(study, header, map, true);
   if (local && map.pm25 < 0)
@@ -237,7 +288,7 @@ export function otherBatch(study, bundle, file, local = false) {
     }
   });
   for (const group of groups.values()) {
-    const update = learner(keys.length + 2);
+    const update = learner(keys.length + 2, adaptive);
     group
       .sort((a, b) => a.date.localeCompare(b.date))
       .forEach((r) => update(r, keys));

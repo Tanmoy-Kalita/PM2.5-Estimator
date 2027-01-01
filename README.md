@@ -38,14 +38,17 @@ Use one row per station and completed day in India. Concentrations are in µg/m�
 
 ## What the evidence supports
 
-In a [separate test on 7,876 hours in 16 additional cities](research/PEAKS.md), using earlier station reports reduced mean absolute error from 21.56 to 18.04 µg/m³. Above 60 µg/m³, error fell from 44.71 to 34.33. Most of this gain came from local history. The model still underestimates large spikes. The regional result remains available for locations without monitors.
+The [current regional model](research/PHASE2.md) trained on 46,889 hourly reports across 28 cities. On 5,759 later hours across 12 additional cities, mean absolute error fell in nine cities. Peak estimates still tend to be low. The small overall change is uncertain across cities.
 
-The [regional hourly model](research/HOURLY.md) was tested on 14,069 later station-hours in 11 cities excluded from training. Results below are pooled across those hours, in µg/m³. The model reduced mean absolute error in eight of the eleven cities. On hours above 60 µg/m³, its MAE rose to 28.95.
+| Hourly estimation method | MAE | RMSE | MAE above 60 µg/m³ |
+| --- | ---: | ---: | ---: |
+| Previous regional model | 17.87 | 29.43 | 34.50 |
+| Current regional model | 17.77 | 29.41 | 34.13 |
+| Current model with station history where available | 14.61 | 26.68 | 27.70 |
 
-| Hourly method | Test MAE | Test RMSE |
-| --- | ---: | ---: |
-| Direct CAMS PM2.5 | 18.51 | 31.40 |
-| AirRecover gradient boosting | 16.72 | 27.85 |
+All errors are in µg/m³. The station correction was already available in the prior version. The [earlier station study](research/PEAKS.md) and [original regional study](research/HOURLY.md) use different test samples. The [new results](research/release.json) include errors by city, peak bias, fold scores and uncertainty estimates.
+
+For private uploads the browser selects ridge regularization using prior errors and estimates a range for each prediction. [Paired comparisons](research/file_results.json) on 161 station-days from six external stations showed a decrease in MAE from 7.20 to 7.04 µg/m³. Review the file accuracy panel for performance on your measurements.
 
 The [India PM10 model](research/INDIA.md) trained on 1,670 daily pairs across 16 cities. On 522 observations from six additional cities it achieved MAE **9.11 µg/m³** versus **9.18** for a simple ratio. Error rose to **20.21** above 60 µg/m³. Local accuracy varies, so check the file comparison when observations are available. These scores do not evaluate the live regional feed.
 
